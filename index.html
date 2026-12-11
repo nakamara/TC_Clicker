@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>タイムコード・メモ</title>
+<meta name="theme-color" content="#0f1114">
+<meta name="description" content="講義・収録の映像記録用に、走っているタイムコードを打刻してメモを残すツール">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="TCメモ">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 現場の道具。冷静・精密・無駄なし
+   IDEA: 撮影現場のロギングシートとTCリーダー
+   PICTURE: 暗いパネルに白い数字の大型TCリーダーと、赤い打刻ボタン
+   COLOUR and TYPE: 白地・墨・RECレッド・信号ブルー / IBM Plex Sans JP + IBM Plex Mono
+   LAYOUT: 上段＝TCリーダー｜打刻入力、下段＝ログ表（全幅） */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111316);--ink:light-dark(#15181c,#eceef0);--sub:light-dark(#5d646d,#9aa2ab);--line:light-dark(#e2e4e8,#2a2e34);--rec:#e5322d;--blue:light-dark(#2457d6,#7b9dff);--reader:#0f1114}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans JP",system-ui,sans-serif;overflow-x:clip}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:0 14px;border:1px solid var(--line);background:var(--bg);border-radius:8px;cursor:pointer}
+button:hover{border-color:var(--sub)}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+input,select,textarea{font-size:16px;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:8px 10px;min-height:44px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+[hidden]{display:none!important}
+kbd{font-family:"IBM Plex Mono",monospace;font-size:12px;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head><body>
+
+<style>
+header{border-bottom:1px solid var(--line)}
+header .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding-block:12px}
+header h1{font-size:14px;margin:0;font-weight:700;display:flex;align-items:center;gap:8px;white-space:nowrap}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--rec)}
+#title{flex:1 1 260px;font-size:20px;font-weight:700;border-color:transparent;background:transparent}
+#title:hover,#title:focus{border-color:var(--line)}
+#saved{font-size:13px;color:var(--sub)}
+</style>
+<header><div class="wrap">
+  <h1><span class="dot"></span>TCメモ</h1>
+  <input id="title" placeholder="セッション名（例：12/11 デザイン論 第8回）" aria-label="セッション名">
+  <span id="saved">このブラウザに自動保存</span>
+</div></header>
+
+<style>
+.top{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px;padding-block:20px}
+@media(max-width:900px){.top{grid-template-columns:minmax(0,1fr)}}
+.reader{container-type:inline-size;align-self:start;background:var(--reader);color:#f4f4f2;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.tabs{display:flex;gap:4px;background:#1c1f24;padding:4px;border-radius:10px}
+.tabs button{flex:1;background:transparent;border:0;color:#aab1ba;min-height:40px;font-size:14px;padding:0 6px}
+.tabs button[aria-selected=true]{background:#30353d;color:#fff}
+#tc{font-size:clamp(30px,12.5cqi,96px);line-height:1;font-weight:600;text-align:center;padding:14px 0 6px;white-space:nowrap;color:#8d949d;transition:color .2s}
+#tc.run{color:#fff}
+.meta{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:#8d949d;flex-wrap:wrap}
+.meta .live::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--rec);margin-right:6px;vertical-align:1px}
+.ctrl{display:flex;gap:8px;flex-wrap:wrap}
+.ctrl button{background:#1f2328;border-color:#343a42;color:#f4f4f2}
+.ctrl button.go{background:#f4f4f2;color:#111;border-color:#f4f4f2;font-weight:700;flex:1 1 140px}
+.ctrl button.warn{border-color:var(--rec);color:#ff8a85}
+video{width:100%;max-height:44vh;background:#000;border-radius:8px;display:block}
+.drop{border:1px dashed #3d434b;border-radius:10px;padding:14px;text-align:center;color:#aab1ba;font-size:14px}
+.drop.over{border-color:#fff;color:#fff}
+.drop label{color:#fff;text-decoration:underline;cursor:pointer}
+.drop small{display:block;font-size:13px;color:#7d848d;margin-top:4px}
+</style>
+<main class="wrap">
+<section class="top">
+  <div class="reader">
+    <div class="tabs" role="tablist" aria-label="タイムコードの基準">
+      <button role="tab" data-mode="sw">ストップウォッチ</button>
+      <button role="tab" data-mode="video">動画ファイル</button>
+      <button role="tab" data-mode="tod">時刻（TOD）</button>
+    </div>
+    <div id="vbox" hidden>
+      <div class="drop" id="drop"><label for="file">動画ファイルを選択</label> またはここにドロップ
+        <small id="fname">ブラウザ内で再生するだけで、どこにも送信されません</small>
+        <input type="file" id="file" accept="video/*" hidden></div>
+      <video id="video" controls playsinline hidden></video>
+    </div>
+    <div id="tc" class="mono" aria-live="off">00:00:00:00</div>
+    <div class="meta"><span id="modeinfo"></span><span id="fpsinfo" class="mono"></span></div>
+    <div class="ctrl" id="swctrl">
+      <button class="go" id="swToggle">▶ 開始</button>
+      <button id="swBack" title="1秒戻す">−1s</button>
+      <button id="swFwd" title="1秒進める">+1s</button>
+      <button id="swReset">リセット</button>
+    </div>
+  </div>
+
+<style>
+.entry{border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.entry h2{font-size:15px;margin:0;display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+#lock{font-size:15px;color:var(--sub);white-space:nowrap}#lock.on{color:var(--rec);font-weight:600}
+#memo{width:100%;min-height:96px;resize:vertical;line-height:1.5}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:36px;padding:0 12px;border-radius:999px;font-size:14px}
+.chip small{color:var(--sub);margin-left:4px;font-size:12px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip[aria-pressed=true] small{color:inherit;opacity:.7}
+#mark{background:var(--rec);border-color:var(--rec);color:#fff;font-weight:700;font-size:17px;min-height:56px;display:flex;justify-content:center;align-items:center;gap:6px 14px;flex-wrap:wrap}
+#markTc{font-size:16px;font-weight:500;opacity:.9;white-space:nowrap}
+.hint{font-size:13px;color:var(--sub);margin:0;line-height:1.9}
+details.set{border-top:1px solid var(--line);padding-top:8px}
+details.set summary{cursor:pointer;font-size:14px;color:var(--sub);padding:6px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:6px}
+.grid label{font-size:13px;color:var(--sub);display:flex;flex-direction:column;gap:4px}
+.grid label.wide{grid-column:1/-1}
+</style>
+  <div class="entry">
+    <h2>メモを打刻 <span id="lock" class="mono">TC未固定</span></h2>
+    <textarea id="memo" placeholder="入力を始めた瞬間のTCが固定されます。Enterで記録、Shift+Enterで改行"></textarea>
+    <div class="chips" id="chips" aria-label="タグ"></div>
+    <button id="mark"><span id="markL">● 打刻して記録</span><span id="markTc" class="mono"></span></button>
+    <p class="hint">入力欄の外で <kbd>M</kbd> 即打刻（メモは表で後入力）・<kbd>Space</kbd> 再生/停止・<kbd>Alt+1〜9</kbd> タグ・<kbd>Esc</kbd> TC固定を解除</p>
+    <details class="set">
+      <summary>設定（フレームレート・開始TC・前倒し・タグ）</summary>
+      <div class="grid">
+        <label>フレームレート<select id="fps">
+          <option value="23.976">23.976</option><option value="24">24</option><option value="25">25</option>
+          <option value="29.97df">29.97 DF</option><option value="29.97">29.97 NDF</option><option value="30">30</option>
+          <option value="50">50</option><option value="59.94df">59.94 DF</option><option value="59.94">59.94 NDF</option><option value="60">60</option>
+        </select></label>
+        <label>開始TC（オフセット）<input id="offset" class="mono" inputmode="numeric" placeholder="00:00:00:00"></label>
+        <label>前倒し（秒）<input id="lead" type="number" min="0" max="30" step="0.5"></label>
+        <label class="wide">タグ（カンマ区切り・最大9個）<input id="tags"></label>
+      </div>
+      <p class="hint">開始TCはストップウォッチと動画ファイルに加算されます（収録機のTCが 10:00:00:00 始まりなら合わせる）。前倒し（初期値0）を入れると、表示TCからその秒数だけ前を記録します。「聞いてから押すまで」の遅れを補正したい場合のみ使ってください。</p>
+    </details>
+  </div>
+</section>
+
+<style>
+.log{padding-bottom:64px}
+.logbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 0;border-top:2px solid var(--ink)}
+.logbar h2{font-size:20px;margin:0 auto 0 0;display:flex;align-items:baseline;gap:10px}
+.logbar h2 span{font-size:14px;color:var(--sub);font-weight:400}
+#q{flex:0 1 220px}
+.exp{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-bottom:12px}
+.exp .lbl{font-size:13px;color:var(--sub);margin-right:4px}
+.exp button,.exp .btn{font-size:14px}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:8px;cursor:pointer}
+.btn:hover{border-color:var(--sub)}
+.exp .lbl:not(:first-child){margin-left:8px}
+.exp .sp{margin-left:auto}
+button.warn{border-color:var(--rec);color:var(--rec)}
+#note{font-size:13px;color:var(--sub);margin:0 0 8px}
+table{width:100%;border-collapse:collapse}
+th{font-size:13px;color:var(--sub);text-align:left;font-weight:500;border-bottom:1px solid var(--line);padding:8px 6px}
+td{border-bottom:1px solid var(--line);padding:6px;vertical-align:top}
+td.n{color:var(--sub);text-align:right;width:3em;font-size:13px;padding-top:16px}
+td.t{width:12.5em}
+td.t div{display:flex;gap:4px;align-items:center}
+.tcin{width:9.2em;border-color:transparent;background:transparent;font-family:"IBM Plex Mono",monospace;font-variant-numeric:tabular-nums}
+.seek{min-height:36px;padding:0 8px;font-size:13px;white-space:nowrap}
+td.g{width:9em}td.g select{width:100%}
+td textarea{width:100%;border-color:transparent;background:transparent;resize:none;overflow:hidden;line-height:1.5;min-height:44px;display:block}
+td textarea:hover,.tcin:hover,td select:hover{border-color:var(--line)}
+td.x{width:52px}td.x button{width:44px;padding:0;color:var(--sub)}
+tr.now td{background:color-mix(in srgb,var(--blue) 12%,transparent)}
+tr.now td.n{color:var(--blue);font-weight:700}
+.empty{padding:40px 16px;text-align:center;color:var(--sub);border-bottom:1px solid var(--line)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:5em;text-align:start;width:auto}.stack td::before{content:attr(data-l);float:inline-start;width:4.5em;margin-inline-start:-5em;white-space:normal;color:var(--sub);padding-top:10px}.stack td:empty{display:none}td.n{padding-top:3px}td.n::before{padding-top:0!important}}
+#toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:.2s;display:flex;gap:12px;align-items:center;max-width:calc(100vw - 32px)}
+#toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#toast button{min-height:32px;background:transparent;color:inherit;border-color:currentColor;font-size:13px}
+#fb{position:fixed;inset:0;background:#0008;display:grid;place-items:center;padding:16px;z-index:9}
+#fb div{background:var(--bg);border-radius:12px;padding:16px;width:min(720px,100%);display:flex;flex-direction:column;gap:10px}
+#fb textarea{width:100%;height:50vh;font-family:"IBM Plex Mono",monospace;font-size:13px}
+</style>
+<section class="log">
+  <div class="logbar">
+    <h2>ログ <span id="count"></span></h2>
+    <input id="q" type="search" placeholder="メモ・タグを検索" aria-label="検索">
+  </div>
+  <div class="exp">
+    <span class="lbl">コピー</span>
+    <button data-x="tsv">表（Sheets / Excel貼付）</button>
+    <button data-x="csv">CSV</button>
+    <button data-x="yt">YouTubeチャプター</button>
+    <button data-x="md">Markdown</button>
+    <span class="lbl">保存</span>
+    <button data-d="csv">CSV（Excel可）</button>
+    <button data-d="json">バックアップ</button>
+    <label class="btn" for="imp">復元</label><input type="file" id="imp" accept=".json,application/json" hidden>
+    <span class="sp"></span>
+    <button id="undo" disabled>元に戻す</button>
+    <button id="clear">全消去</button>
+  </div>
+  <p id="note"></p>
+  <table class="stack">
+    <thead><tr><th>#</th><th>TC</th><th>タグ</th><th>メモ</th><th></th></tr></thead>
+    <tbody id="body"></tbody>
+  </table>
+  <div class="empty" id="empty" hidden>まだ記録がありません。TCを走らせて、右上の入力欄に書き始めてください。</div>
+</section>
+</main>
+<div id="toast" role="status"><span id="tmsg"></span><button id="tact" hidden></button></div>
+<div id="fb" hidden><div><strong>クリップボードに書き込めませんでした。下のテキストを選択してコピーしてください。</strong><textarea id="fbt" readonly></textarea><button id="fbc">閉じる</button></div></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const FPS={'23.976':{b:24,r:24000/1001,n:'23.976'},'24':{b:24,r:24,n:'24'},'25':{b:25,r:25,n:'25'},'29.97df':{b:30,r:30000/1001,d:2,n:'29.97 DF'},'29.97':{b:30,r:30000/1001,n:'29.97 NDF'},'30':{b:30,r:30,n:'30'},'50':{b:50,r:50,n:'50'},'59.94df':{b:60,r:60000/1001,d:4,n:'59.94 DF'},'59.94':{b:60,r:60000/1001,n:'59.94 NDF'},'60':{b:60,r:60,n:'60'}};
+const KEY='tcmemo.v1';
+const SAMPLE=[{id:1,sec:12.4,tag:'',memo:'講義開始。本日のテーマ：情報の構造化'},{id:2,sec:325.7,tag:'スライド',memo:'p.4 ユーザーの行動モデル図'},{id:3,sec:1388.2,tag:'重要',memo:'「構造は内容より先に決める」→ ダイジェストの引用候補'},{id:4,sec:2710.9,tag:'質問',memo:'受講者質問：評価指標の決め方\n回答は 46分前後まで'}];
+let S={title:'',fps:'29.97',offset:'00:00:00:00',lead:0,tags:['重要','質問','板書','スライド','要確認'],mode:'sw',sw:{acc:0,at:null},entries:SAMPLE.map(e=>({...e})),seq:5,sample:true};
+try{const raw=localStorage.getItem(KEY);if(raw){const o=JSON.parse(raw);if(!o.v){if(o.lead===2)o.lead=0;o.v=2}S=Object.assign(S,o)}}catch(e){}
+
+const markTc=$('#markTc'),V=$('#video'),tcEl=$('#tc'),memoEl=$('#memo'),lockEl=$('#lock'),body=$('#body'),qEl=$('#q');
+let lockSec=null,pendTag='',undoStack=[],curId=null,lastHi=0,saveT;
+
+/* ---------- timecode ---------- */
+const F=()=>FPS[S.fps]||FPS['29.97'];
+const s2f=sec=>Math.max(0,Math.floor(sec*F().r+1e-6));
+const f2s=fr=>fr/F().r;
+const p2=n=>String(n).padStart(2,'0');
+function f2tc(fr){
+  const {b,d}=F();fr=Math.max(0,Math.floor(fr));
+  if(d){const p10=b*600-d*9,p1=b*60-d,D=Math.floor(fr/p10),M=fr%p10;fr+=d*9*D+(M>d?d*Math.floor((M-d)/p1):0)}
+  const f=fr%b,s=Math.floor(fr/b)%60,m=Math.floor(fr/(b*60))%60,h=Math.floor(fr/(b*3600))%24;
+  return p2(h)+':'+p2(m)+':'+p2(s)+(d?';':':')+p2(f);
+}
+function tc2f(str){
+  const a=String(str).trim().split(/[:;.,]/).filter(x=>x!=='').map(Number);
+  if(!a.length||a.length>4||a.some(x=>isNaN(x)||x<0))return null;
+  let h=0,m=0,s=0,f=0;
+  if(a.length===4)[h,m,s,f]=a;else if(a.length===3)[h,m,s]=a;else if(a.length===2)[m,s]=a;else[s]=a;
+  const {b,d}=F();let fr=((h*60+m)*60+s)*b+f;
+  if(d){const tm=h*60+m;fr-=d*(tm-Math.floor(tm/10))}
+  return fr;
+}
+const tcOf=sec=>f2tc(s2f(sec));
+const offSec=()=>f2s(tc2f(S.offset)||0);
+
+/* ---------- clock ---------- */
+function now(){
+  if(S.mode==='tod'){const d=new Date();return d.getHours()*3600+d.getMinutes()*60+d.getSeconds()+d.getMilliseconds()/1000}
+  const b=S.mode==='video'?(V.currentTime||0):Math.max(0,S.sw.acc+(S.sw.at?(Date.now()-S.sw.at)/1000:0));
+  return b+offSec();
+}
+const running=()=>S.mode==='tod'||(S.mode==='video'?!!V.src&&!V.paused:!!S.sw.at);
+function tick(){
+  const t=now();tcEl.textContent=tcOf(t);markTc.textContent=lockSec!==null?tcOf(lockSec):tcOf(Math.max(0,t-(+S.lead||0)));tcEl.classList.toggle('run',running());
+  if(S.mode==='video'&&performance.now()-lastHi>250){lastHi=performance.now();highlight(t)}
+  requestAnimationFrame(tick);
+}
+function highlight(t){
+  let id=null;for(const e of sorted())if(e.sec<=t+0.01)id=e.id;else break;
+  if(id===curId)return;curId=id;
+  body.querySelectorAll('tr.now').forEach(r=>r.classList.remove('now'));
+  if(id!==null)body.querySelector(`tr[data-id="${id}"]`)?.classList.add('now');
+}
+
+/* ---------- state ---------- */
+function save(now){
+  clearTimeout(saveT);
+  const w=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));const d=new Date();$('#saved').textContent='保存済み '+p2(d.getHours())+':'+p2(d.getMinutes())}catch(e){$('#saved').textContent='保存できません（このブラウザでは記録が残りません）'}};
+  now?w():saveT=setTimeout(w,300);
+}
+const sorted=()=>[...S.entries].sort((a,b)=>a.sec-b.sec||a.id-b.id);
+const byId=id=>S.entries.find(e=>e.id==id);
+
+/* ---------- mode ---------- */
+const INFO={sw:'ストップウォッチ：収録開始と同時にスタート',video:'動画ファイル：再生位置のTC',tod:'時刻：PCの時計（TOD収録のカメラ用）'};
+function setMode(m){
+  S.mode=m;curId=null;
+  document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.mode===m));
+  $('#vbox').hidden=m!=='video';$('#swctrl').hidden=m!=='sw';
+  $('#modeinfo').textContent=INFO[m];$('#modeinfo').className=m==='tod'?'live':'';
+  info();render();save();
+}
+function info(){$('#fpsinfo').textContent=F().n+(S.mode==='tod'?'':' ・ 開始 '+f2tc(tc2f(S.offset)||0))}
+function swUI(){$('#swToggle').textContent=S.sw.at?'❚❚ 一時停止':(S.sw.acc>0?'▶ 再開':'▶ 開始')}
+function swToggle(){if(S.sw.at){S.sw.acc+=(Date.now()-S.sw.at)/1000;S.sw.at=null}else S.sw.at=Date.now();swUI();save()}
+function swNudge(d){S.sw.acc=Math.max(-(S.sw.at?(Date.now()-S.sw.at)/1000:0),S.sw.acc+d);save()}
+function twoStep(btn,label,fn){
+  if(btn.dataset.arm){delete btn.dataset.arm;btn.textContent=label;btn.classList.remove('warn');fn();return}
+  btn.dataset.arm=1;btn.textContent='もう一度押して確定';btn.classList.add('warn');
+  setTimeout(()=>{if(btn.dataset.arm){delete btn.dataset.arm;btn.textContent=label;btn.classList.remove('warn')}},3000);
+}
+
+/* ---------- entry ---------- */
+const leadTxt=()=>+S.lead>0?'（−'+S.lead+'s補正）':'';
+function showLock(){lockEl.textContent=(lockSec===null?'TC未固定':'固定 '+tcOf(lockSec))+leadTxt();lockEl.classList.toggle('on',lockSec!==null);$('#markL').textContent=lockSec===null?'● 打刻して記録':'● 固定TCで記録'}
+function lock(){if(lockSec===null){lockSec=Math.max(0,now()-(+S.lead||0));showLock()}}
+function renderChips(){
+  $('#chips').innerHTML=S.tags.map((t,i)=>`<button class="chip" data-tag="${esc(t)}" aria-pressed="${t===pendTag}">${esc(t)}<small>${i+1}</small></button>`).join('');
+}
+function setTag(t){pendTag=pendTag===t?'':t;renderChips()}
+function commit(){
+  lock();
+  if(S.sample){S.entries=[];S.sample=false}
+  const e={id:S.seq++,sec:lockSec,tag:pendTag,memo:memoEl.value.trim()};
+  S.entries.push(e);lockSec=null;memoEl.value='';pendTag='';curId=null;
+  renderChips();showLock();render();save();
+  toast('記録しました  '+tcOf(e.sec)+leadTxt());
+  body.querySelector(`tr[data-id="${e.id}"]`)?.scrollIntoView({block:'nearest'});
+}
+
+/* ---------- table ---------- */
+function fit(ta){ta.style.height='auto';ta.style.height=ta.scrollHeight+'px'}
+function render(){
+  const q=qEl.value.trim().toLowerCase();
+  const opts=t=>'<option value="">—</option>'+S.tags.map(x=>`<option${x===t?' selected':''}>${esc(x)}</option>`).join('')+(t&&!S.tags.includes(t)?`<option selected>${esc(t)}</option>`:'');
+  const list=sorted().map((e,i)=>({e,i})).filter(({e})=>!q||(e.memo+' '+e.tag).toLowerCase().includes(q));
+  body.innerHTML=list.map(({e,i})=>`<tr data-id="${e.id}"><td class="n">${i+1}</td><td class="t"><div><input class="tcin" value="${tcOf(e.sec)}" aria-label="タイムコード" spellcheck="false">${S.mode==='video'?'<button class="seek" data-act="seek">▶ 頭出し</button>':''}</div></td><td class="g"><select aria-label="タグ">${opts(e.tag)}</select></td><td class="m"><textarea rows="1" aria-label="メモ" placeholder="メモ"></textarea></td><td class="x"><button data-act="del" aria-label="この行を削除">✕</button></td></tr>`).join('');
+  body.querySelectorAll('tr').forEach(tr=>{const ta=tr.querySelector('textarea');ta.value=byId(tr.dataset.id).memo;fit(ta)});
+  $('#empty').hidden=list.length>0;
+  $('#empty').textContent=S.entries.length&&q?'検索に一致する行はありません。':'まだ記録がありません。TCを走らせて、右上の入力欄に書き始めてください。';
+  $('#count').textContent=S.entries.length+'件'+(q?`（表示 ${list.length}）`:'');
+  $('#note').textContent=S.sample?'表示中の4行はサンプルです。最初の打刻で自動的に消えます。':'';
+  $('#undo').disabled=!undoStack.length;
+  if(S.mode==='video')highlight(now());
+}
+body.addEventListener('input',ev=>{
+  const tr=ev.target.closest('tr');if(!tr)return;const e=byId(tr.dataset.id);
+  if(ev.target.tagName==='TEXTAREA'){e.memo=ev.target.value;fit(ev.target);save()}
+});
+body.addEventListener('change',ev=>{
+  const tr=ev.target.closest('tr');if(!tr)return;const e=byId(tr.dataset.id);
+  if(ev.target.tagName==='SELECT'){e.tag=ev.target.value;save()}
+  if(ev.target.classList.contains('tcin')){
+    const fr=tc2f(ev.target.value);
+    if(fr===null){ev.target.value=tcOf(e.sec);toast('TCの形式が読めません（例 01:02:03:04）');return}
+    e.sec=f2s(fr)+0.0001;S.sample=false;render();save();
+  }
+});
+body.addEventListener('click',ev=>{
+  const b=ev.target.closest('button');if(!b)return;const e=byId(b.closest('tr').dataset.id);
+  if(b.dataset.act==='del'){undoStack.push(e);S.entries=S.entries.filter(x=>x!==e);render();save();toast('削除しました',['元に戻す',undo])}
+  if(b.dataset.act==='seek'&&V.src){V.currentTime=Math.max(0,e.sec-offSec());V.play().catch(()=>{})}
+});
+function undo(){const e=undoStack.pop();if(!e)return;if(Array.isArray(e))S.entries=e;else S.entries.push(e);render();save();toast('元に戻しました')}
+
+/* ---------- export ---------- */
+function out(){return sorted().map((e,i)=>({n:i+1,tc:tcOf(e.sec),tag:e.tag||'',memo:e.memo||'',sec:e.sec}))}
+const one=s=>s.replace(/\t/g,' ').replace(/\r?\n/g,' / ');
+const hms=s=>{s=Math.max(0,Math.floor(s));const h=Math.floor(s/3600),m=Math.floor(s/60)%60,x=s%60;return(h?h+':'+p2(m):m)+':'+p2(x)};
+const EXP={
+  tsv:()=>['No\tTC\tタグ\tメモ',...out().map(r=>[r.n,r.tc,r.tag,one(r.memo)].join('\t'))].join('\n'),
+  csv:()=>{const q=v=>'"'+String(v).replace(/"/g,'""')+'"';return['No,TC,タグ,メモ',...out().map(r=>[r.n,q(r.tc),q(r.tag),q(r.memo)].join(','))].join('\n')},
+  yt:()=>{const o=S.mode==='tod'?(out()[0]?.sec||0):offSec();return out().map(r=>hms(r.sec-o)+' '+(r.tag?'['+r.tag+'] ':'')+(r.memo.split('\n')[0]||'（メモなし）')).join('\n')},
+  md:()=>{const c=s=>one(s).replace(/\|/g,'\\|');return[(S.title?'## '+S.title+'\n\n':'')+'| # | TC | タグ | メモ |','|--:|---|---|---|',...out().map(r=>`| ${r.n} | ${r.tc} | ${c(r.tag)} | ${c(r.memo)} |`)].join('\n')}
+};
+const XN={tsv:'表',csv:'CSV',yt:'YouTubeチャプター',md:'Markdown'};
+document.querySelector('.exp').addEventListener('click',async ev=>{
+  const k=ev.target.closest('button')?.dataset.x;if(!k)return;
+  if(!S.entries.length){toast('記録がありません');return}
+  const text=EXP[k]();
+  try{await navigator.clipboard.writeText(text);toast(XN[k]+'をコピーしました'+(k==='tsv'?'（そのままシートに貼り付けできます）':''))}
+  catch(e){$('#fbt').value=text;$('#fb').hidden=false;$('#fbt').select()}
+});
+$('#fbc').onclick=()=>$('#fb').hidden=true;
+const fname=ext=>{const d=new Date();return (S.title||'TCメモ').replace(/[\\/:*?"<>|]/g,'_').slice(0,60)+'_'+d.getFullYear()+p2(d.getMonth()+1)+p2(d.getDate())+'.'+ext};
+function dl(text,ext,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=fname(ext);document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
+document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{
+  if(!S.entries.length&&b.dataset.d==='csv'){toast('記録がありません');return}
+  if(b.dataset.d==='csv'){dl('\ufeff'+EXP.csv(),'csv','text/csv');toast('CSVを保存しました')}
+  else{dl(JSON.stringify({app:'tcmemo',v:2,title:S.title,fps:S.fps,offset:S.offset,tags:S.tags,entries:S.entries},null,1),'json','application/json');toast('バックアップを保存しました')}
+});
+$('#imp').onchange=async ev=>{
+  const f=ev.target.files[0];ev.target.value='';if(!f)return;
+  try{const o=JSON.parse(await f.text());if(o.app!=='tcmemo'||!Array.isArray(o.entries))throw 0;
+    undoStack.push(S.entries);
+    const ents=o.entries.filter(e=>e&&typeof e.sec==='number').map((e,i)=>({id:i+1,sec:e.sec,tag:String(e.tag||''),memo:String(e.memo||'')}));
+    Object.assign(S,{title:String(o.title||''),fps:FPS[o.fps]?o.fps:S.fps,offset:o.offset||S.offset,tags:Array.isArray(o.tags)?o.tags.map(String).slice(0,9):S.tags,entries:ents,seq:ents.length+1,sample:false});
+    $('#title').value=S.title;$('#fps').value=S.fps;$('#offset').value=S.offset;$('#tags').value=S.tags.join(', ');
+    renderChips();info();render();save();toast(ents.length+'件を復元しました',['元に戻す',undo]);
+  }catch(e){toast('このファイルは読み込めません')}
+};
+
+/* ---------- toast ---------- */
+let tT;
+function toast(msg,act){
+  $('#tmsg').textContent=msg;const b=$('#tact');
+  if(act){b.hidden=false;b.textContent=act[0];b.onclick=()=>{act[1]();$('#toast').classList.remove('on')}}else b.hidden=true;
+  $('#toast').classList.add('on');clearTimeout(tT);tT=setTimeout(()=>$('#toast').classList.remove('on'),act?5000:1800);
+}
+
+/* ---------- video ---------- */
+function loadVideo(f){
+  if(!f||!f.type.startsWith('video'))return toast('動画ファイルを選んでください');
+  if(V.src)URL.revokeObjectURL(V.src);
+  V.src=URL.createObjectURL(f);V.hidden=false;$('#fname').textContent=f.name+'（再読み込み時は選び直してください）';
+}
+$('#file').onchange=e=>loadVideo(e.target.files[0]);
+const dz=$('#drop');
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('over')});
+dz.addEventListener('dragleave',()=>dz.classList.remove('over'));
+dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('over');loadVideo(e.dataTransfer.files[0])});
+
+/* ---------- bindings ---------- */
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
+$('#swToggle').onclick=swToggle;
+$('#swBack').onclick=()=>swNudge(-1);$('#swFwd').onclick=()=>swNudge(1);
+$('#swReset').onclick=e=>twoStep(e.currentTarget,'リセット',()=>{S.sw={acc:0,at:null};swUI();save()});
+$('#clear').onclick=e=>twoStep(e.currentTarget,'全消去',()=>{undoStack.push(S.entries);S.entries=[];S.sample=false;render();save();toast('全消去しました',['元に戻す',undo])});
+$('#undo').onclick=undo;
+$('#mark').addEventListener('pointerdown',e=>{if(e.button===0)lock()});
+$('#mark').onclick=commit;
+$('#chips').onclick=e=>{const b=e.target.closest('.chip');if(b)setTag(b.dataset.tag)};
+memoEl.addEventListener('input',()=>{if(memoEl.value.trim()&&lockSec===null)lock()});
+memoEl.addEventListener('keydown',e=>{
+  if(e.isComposing||e.keyCode===229)return;
+  if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();commit()}
+  if(e.key==='Escape'){lockSec=null;showLock()}
+});
+qEl.addEventListener('input',render);
+$('#title').oninput=e=>{S.title=e.target.value;save()};
+$('#fps').onchange=e=>{const o=tc2f(S.offset);S.fps=e.target.value;S.offset=f2tc(o||0);$('#offset').value=S.offset;info();render();showLock();save()};
+$('#offset').onchange=e=>{const fr=tc2f(e.target.value);if(fr===null){toast('開始TCの形式が読めません');e.target.value=S.offset;return}S.offset=f2tc(fr);e.target.value=S.offset;info();save()};
+$('#lead').onchange=e=>{S.lead=Math.min(30,Math.max(0,+e.target.value||0));e.target.value=S.lead;showLock();save()};
+$('#tags').onchange=e=>{const t=e.target.value.split(/[,、，]/).map(x=>x.trim()).filter(Boolean).slice(0,9);S.tags=t;e.target.value=t.join(', ');if(!t.includes(pendTag))pendTag='';renderChips();render();save()};
+document.addEventListener('keydown',e=>{
+  if(e.altKey&&/^Digit[1-9]$/.test(e.code)){const t=S.tags[+e.code.slice(5)-1];if(t){e.preventDefault();setTag(t)}return}
+  const tg=e.target.tagName;if(/INPUT|TEXTAREA|SELECT|VIDEO/.test(tg)||e.isComposing)return;
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undo();return}
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.key==='m'||e.key==='M'){e.preventDefault();commit()}
+  else if(e.key===' '){e.preventDefault();if(S.mode==='sw')swToggle();else if(S.mode==='video'&&V.src)V.paused?V.play().catch(()=>{}):V.pause()}
+  else if(S.mode==='video'&&V.src&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){e.preventDefault();V.currentTime=Math.max(0,V.currentTime+(e.key==='ArrowLeft'?-5:5))}
+});
+addEventListener('beforeunload',()=>save(true));
+
+/* ---------- init ---------- */
+$('#title').value=S.title;$('#fps').value=S.fps;$('#offset').value=f2tc(tc2f(S.offset)||0);$('#lead').value=S.lead;$('#tags').value=S.tags.join(', ');
+renderChips();swUI();showLock();setMode(S.mode);requestAnimationFrame(tick);
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body></html>
