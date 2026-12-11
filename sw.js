@@ -1,6 +1,6 @@
 // TCメモ service worker — オフラインでも起動できるようにアプリ本体とフォントをキャッシュする
 // 更新を配信するときは VERSION を上げる
-const VERSION = 'tcmemo-v3';
+const VERSION = 'tcmemo-v4';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

@@ -106,6 +106,13 @@ video{width:100%;max-height:44vh;background:#000;border-radius:8px;display:block
 .chip[aria-pressed=true] small{color:inherit;opacity:.7}
 #mark{background:var(--rec);border-color:var(--rec);color:#fff;font-weight:700;font-size:17px;min-height:56px;display:flex;justify-content:center;align-items:center;gap:6px 14px;flex-wrap:wrap}
 #markTc{font-size:16px;font-weight:500;opacity:.9;white-space:nowrap}
+.ab{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.abtn{color:#fff;font-weight:700;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.3;border:0}
+.abtn .mono{font-weight:500;font-size:14px;opacity:.9;white-space:nowrap}
+.abtn.a{background:#2457d6}.abtn.b{background:#c76a00}
+.abtn:disabled{background:var(--line);color:var(--sub);cursor:not-allowed}
+.rstate{margin:0;font-size:14px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.rstate b{color:#2457d6}.rstate button{min-height:32px;font-size:13px}
 .hint{font-size:13px;color:var(--sub);margin:0;line-height:1.9}
 details.set{border-top:1px solid var(--line);padding-top:8px}
 details.set summary{cursor:pointer;font-size:14px;color:var(--sub);padding:6px 0}
@@ -118,7 +125,12 @@ details.set summary{cursor:pointer;font-size:14px;color:var(--sub);padding:6px 0
     <textarea id="memo" placeholder="入力を始めた瞬間のTCが固定されます。Enterで記録、Shift+Enterで改行"></textarea>
     <div class="chips" id="chips" aria-label="タグ"></div>
     <button id="mark"><span id="markL">● 打刻して記録</span><span id="markTc" class="mono"></span></button>
-    <p class="hint">入力欄の外で <kbd>M</kbd> 即打刻（メモは表で後入力）・<kbd>Space</kbd> 再生/停止・<kbd>Alt+1〜9</kbd> タグ・<kbd>Esc</kbd> TC固定を解除</p>
+    <div class="ab">
+      <button id="btnA" class="abtn a"><span>A　区間IN</span><span class="mono" id="aTc"></span></button>
+      <button id="btnB" class="abtn b" disabled><span>B　区間OUT</span><span class="mono" id="bTc"></span></button>
+    </div>
+    <p class="rstate" id="rstate" hidden><span>区間IN <b class="mono" id="rin"></b> を記録中。Bで確定します</span><button id="rcancel">取消</button></p>
+    <p class="hint">入力欄の外で <kbd>M</kbd> 即打刻（メモは表で後入力）・<kbd>A</kbd>/<kbd>B</kbd> 区間IN/OUT・<kbd>Space</kbd> 再生/停止・<kbd>Alt+1〜9</kbd> タグ・<kbd>Esc</kbd> TC固定を解除</p>
     <details class="set">
       <summary>設定（フレームレート・開始TC・前倒し・タグ）</summary>
       <div class="grid">
@@ -129,9 +141,10 @@ details.set summary{cursor:pointer;font-size:14px;color:var(--sub);padding:6px 0
         </select></label>
         <label>開始TC（オフセット）<input id="offset" class="mono" inputmode="numeric" placeholder="00:00:00:00"></label>
         <label>前倒し（秒）<input id="lead" type="number" min="0" max="30" step="0.5"></label>
+        <label>点の字幕長（秒・SRT用）<input id="ptdur" type="number" min="0.5" max="30" step="0.5"></label>
         <label class="wide">タグ（カンマ区切り・最大9個）<input id="tags"></label>
       </div>
-      <p class="hint">開始TCはストップウォッチと動画ファイルに加算されます（収録機のTCが 10:00:00:00 始まりなら合わせる）。前倒し（初期値0）を入れると、表示TCからその秒数だけ前を記録します。「聞いてから押すまで」の遅れを補正したい場合のみ使ってください。</p>
+      <p class="hint">開始TCはストップウォッチと動画ファイルに加算されます（収録機のTCが 10:00:00:00 始まりなら合わせる）。SRTの時刻は「記録TC − 開始TC」です（開始TCを素材の頭のTCに合わせると、字幕が素材の頭基準で並びます）。点の記録は字幕長の秒数か次の記録までの、短い方の長さになります。前倒し（初期値0）を入れると、表示TCからその秒数だけ前を記録します。「聞いてから押すまで」の遅れを補正したい場合のみ使ってください。</p>
     </details>
   </div>
 </section>
@@ -160,6 +173,8 @@ td.t{width:12.5em}
 td.t div{display:flex;gap:4px;align-items:center}
 .tcin{width:9.2em;border-color:transparent;background:transparent;font-family:"IBM Plex Mono",monospace;font-variant-numeric:tabular-nums}
 .seek{min-height:36px;padding:0 8px;font-size:13px;white-space:nowrap}
+td.t .outrow{margin-top:2px}.arrow{color:#c76a00;font-weight:700;width:1em;text-align:center}.dur{font-size:12px;color:var(--sub);white-space:nowrap}
+tr.rg td.n{color:#c76a00;font-weight:700}
 td.g{width:9em}td.g select{width:100%}
 td textarea{width:100%;border-color:transparent;background:transparent;resize:none;overflow:hidden;line-height:1.5;min-height:44px;display:block}
 td textarea:hover,.tcin:hover,td select:hover{border-color:var(--line)}
@@ -187,8 +202,10 @@ tr.now td.n{color:var(--blue);font-weight:700}
     <button data-x="csv">CSV</button>
     <button data-x="yt">YouTubeチャプター</button>
     <button data-x="md">Markdown</button>
+    <button data-x="srt">SRT</button>
     <span class="lbl">保存</span>
     <button data-d="csv">CSV（Excel可）</button>
+    <button data-d="srt">SRT</button>
     <button data-d="json">バックアップ</button>
     <label class="btn" for="imp">復元</label><input type="file" id="imp" accept=".json,application/json" hidden>
     <span class="sp"></span>
@@ -213,10 +230,10 @@ const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const FPS={'23.976':{b:24,r:24000/1001,n:'23.976'},'24':{b:24,r:24,n:'24'},'25':{b:25,r:25,n:'25'},'29.97df':{b:30,r:30000/1001,d:2,n:'29.97 DF'},'29.97':{b:30,r:30000/1001,n:'29.97 NDF'},'30':{b:30,r:30,n:'30'},'50':{b:50,r:50,n:'50'},'59.94df':{b:60,r:60000/1001,d:4,n:'59.94 DF'},'59.94':{b:60,r:60000/1001,n:'59.94 NDF'},'60':{b:60,r:60,n:'60'}};
 const KEY='tcmemo.v1';
 const SAMPLE=[{id:1,sec:12.4,tag:'',memo:'講義開始。本日のテーマ：情報の構造化'},{id:2,sec:325.7,tag:'スライド',memo:'p.4 ユーザーの行動モデル図'},{id:3,sec:1388.2,tag:'重要',memo:'「構造は内容より先に決める」→ ダイジェストの引用候補'},{id:4,sec:2710.9,tag:'質問',memo:'受講者質問：評価指標の決め方\n回答は 46分前後まで'}];
-let S={title:'',fps:'29.97',offset:'00:00:00:00',lead:0,tags:['重要','質問','板書','スライド','要確認'],mode:'sw',sw:{acc:0,at:null},entries:SAMPLE.map(e=>({...e})),seq:5,sample:true,order:'desc'};
+let S={title:'',fps:'29.97',offset:'00:00:00:00',lead:0,tags:['重要','質問','板書','スライド','要確認'],mode:'sw',sw:{acc:0,at:null},entries:SAMPLE.map(e=>({...e})),seq:5,sample:true,order:'desc',rangeA:null,ptDur:2};
 try{const raw=localStorage.getItem(KEY);if(raw){const o=JSON.parse(raw);if(!o.v){if(o.lead===2)o.lead=0;o.v=2}S=Object.assign(S,o)}}catch(e){}
 
-const markTc=$('#markTc'),V=$('#video'),tcEl=$('#tc'),memoEl=$('#memo'),lockEl=$('#lock'),body=$('#body'),qEl=$('#q');
+const markTc=$('#markTc'),aTc=$('#aTc'),bTc=$('#bTc'),rinEl=$('#rin'),V=$('#video'),tcEl=$('#tc'),memoEl=$('#memo'),lockEl=$('#lock'),body=$('#body'),qEl=$('#q');
 let lockSec=null,pendTag='',undoStack=[],curId=null,lastHi=0,saveT;
 
 /* ---------- timecode ---------- */
@@ -250,7 +267,8 @@ function now(){
 }
 const running=()=>S.mode==='tod'||(S.mode==='video'?!!V.src&&!V.paused:!!S.sw.at);
 function tick(){
-  const t=now();tcEl.textContent=tcOf(t);markTc.textContent=lockSec!==null?tcOf(lockSec):tcOf(Math.max(0,t-(+S.lead||0)));tcEl.classList.toggle('run',running());
+  const t=now();tcEl.textContent=tcOf(t);const c=tcOf(Math.max(0,t-(+S.lead||0)));markTc.textContent=lockSec!==null?tcOf(lockSec):c;
+  if(S.rangeA!=null){aTc.textContent=rinEl.textContent=tcOf(S.rangeA);bTc.textContent=c}else{aTc.textContent=c;bTc.textContent='--:--:--:--'}tcEl.classList.toggle('run',running());
   if(S.mode==='video'&&performance.now()-lastHi>250){lastHi=performance.now();highlight(t)}
   requestAnimationFrame(tick);
 }
@@ -307,13 +325,28 @@ function commit(){
   body.querySelector(`tr[data-id="${e.id}"]`)?.scrollIntoView({block:'nearest'});
 }
 
+/* ---------- range A/B ---------- */
+let pdT=null;
+function cap(){const t=pdT!=null?pdT:Math.max(0,now()-(+S.lead||0));pdT=null;return t}
+function rangeUI(){const on=S.rangeA!=null;$('#btnA').disabled=on;$('#btnB').disabled=!on;$('#rstate').hidden=!on}
+function doA(){if(S.rangeA!=null)return;S.rangeA=cap();rangeUI();save();toast('区間IN  '+tcOf(S.rangeA))}
+function doB(){
+  if(S.rangeA==null)return;let a=S.rangeA,b=cap();if(b<a)[a,b]=[b,a];
+  if(S.sample){S.entries=[];S.sample=false}
+  const e={id:S.seq++,sec:a,out:b,tag:pendTag,memo:memoEl.value.trim()};
+  S.entries.push(e);S.rangeA=null;lockSec=null;memoEl.value='';pendTag='';curId=null;
+  renderChips();showLock();rangeUI();render();save();
+  toast('区間を記録しました  '+tcOf(a)+' → '+tcOf(b));
+}
+const durTxt=e=>{const d=Math.max(0,e.out-e.sec),m=Math.floor(d/60);return(m>=60?Math.floor(m/60)+':'+p2(m%60):m)+':'+p2(Math.floor(d%60))};
+
 /* ---------- table ---------- */
 function fit(ta){ta.style.height='auto';ta.style.height=ta.scrollHeight+'px'}
 function render(){
   const q=qEl.value.trim().toLowerCase();
   const opts=t=>'<option value="">—</option>'+S.tags.map(x=>`<option${x===t?' selected':''}>${esc(x)}</option>`).join('')+(t&&!S.tags.includes(t)?`<option selected>${esc(t)}</option>`:'');
   let list=sorted().map((e,i)=>({e,i}));if(S.order==='desc')list.reverse();list=list.filter(({e})=>!q||(e.memo+' '+e.tag).toLowerCase().includes(q));
-  body.innerHTML=list.map(({e,i})=>`<tr data-id="${e.id}"><td class="n">${i+1}</td><td class="t"><div><input class="tcin" value="${tcOf(e.sec)}" aria-label="タイムコード" spellcheck="false">${S.mode==='video'?'<button class="seek" data-act="seek">▶ 頭出し</button>':''}</div></td><td class="g"><select aria-label="タグ">${opts(e.tag)}</select></td><td class="m"><textarea rows="1" aria-label="メモ" placeholder="メモ"></textarea></td><td class="x"><button data-act="del" aria-label="この行を削除">✕</button></td></tr>`).join('');
+  body.innerHTML=list.map(({e,i})=>`<tr data-id="${e.id}"${e.out!=null?' class="rg"':''}><td class="n">${i+1}</td><td class="t"><div><input class="tcin" data-k="sec" value="${tcOf(e.sec)}" aria-label="${e.out!=null?'開始TC':'タイムコード'}" spellcheck="false">${S.mode==='video'?'<button class="seek" data-act="seek">▶ 頭出し</button>':''}</div>${e.out!=null?`<div class="outrow"><span class="arrow">→</span><input class="tcin" data-k="out" value="${tcOf(e.out)}" aria-label="終了TC" spellcheck="false"><span class="dur mono">${durTxt(e)}</span></div>`:''}</td><td class="g"><select aria-label="タグ">${opts(e.tag)}</select></td><td class="m"><textarea rows="1" aria-label="メモ" placeholder="メモ"></textarea></td><td class="x"><button data-act="del" aria-label="この行を削除">✕</button></td></tr>`).join('');
   body.querySelectorAll('tr').forEach(tr=>{const ta=tr.querySelector('textarea');ta.value=byId(tr.dataset.id).memo;fit(ta)});
   $('#empty').hidden=list.length>0;
   $('#empty').textContent=S.entries.length&&q?'検索に一致する行はありません。':'まだ記録がありません。TCを走らせて、右上の入力欄に書き始めてください。';
@@ -331,9 +364,10 @@ body.addEventListener('change',ev=>{
   const tr=ev.target.closest('tr');if(!tr)return;const e=byId(tr.dataset.id);
   if(ev.target.tagName==='SELECT'){e.tag=ev.target.value;save()}
   if(ev.target.classList.contains('tcin')){
-    const fr=tc2f(ev.target.value);
-    if(fr===null){ev.target.value=tcOf(e.sec);toast('TCの形式が読めません（例 01:02:03:04）');return}
-    e.sec=f2s(fr)+0.0001;S.sample=false;render();save();
+    const k=ev.target.dataset.k||'sec',fr=tc2f(ev.target.value);
+    if(fr===null){ev.target.value=tcOf(e[k]);toast('TCの形式が読めません（例 01:02:03:04）');return}
+    e[k]=f2s(fr)+0.0001;if(e.out!=null&&e.out<e.sec)[e.sec,e.out]=[e.out,e.sec];
+    S.sample=false;render();save();
   }
 });
 body.addEventListener('click',ev=>{
@@ -344,16 +378,26 @@ body.addEventListener('click',ev=>{
 function undo(){const e=undoStack.pop();if(!e)return;if(Array.isArray(e))S.entries=e;else S.entries.push(e);render();save();toast('元に戻しました')}
 
 /* ---------- export ---------- */
-function out(){return sorted().map((e,i)=>({n:i+1,tc:tcOf(e.sec),tag:e.tag||'',memo:e.memo||'',sec:e.sec}))}
+function out(){return sorted().map((e,i)=>({n:i+1,tc:tcOf(e.sec),out:e.out!=null?tcOf(e.out):'',tag:e.tag||'',memo:e.memo||'',sec:e.sec}))}
 const one=s=>s.replace(/\t/g,' ').replace(/\r?\n/g,' / ');
 const hms=s=>{s=Math.max(0,Math.floor(s));const h=Math.floor(s/3600),m=Math.floor(s/60)%60,x=s%60;return(h?h+':'+p2(m):m)+':'+p2(x)};
 const EXP={
-  tsv:()=>['No\tTC\tタグ\tメモ',...out().map(r=>[r.n,r.tc,r.tag,one(r.memo)].join('\t'))].join('\n'),
-  csv:()=>{const q=v=>'"'+String(v).replace(/"/g,'""')+'"';return['No,TC,タグ,メモ',...out().map(r=>[r.n,q(r.tc),q(r.tag),q(r.memo)].join(','))].join('\n')},
+  tsv:()=>['No\tTC\t終了TC\tタグ\tメモ',...out().map(r=>[r.n,r.tc,r.out,r.tag,one(r.memo)].join('\t'))].join('\n'),
+  csv:()=>{const q=v=>'"'+String(v).replace(/"/g,'""')+'"';return['No,TC,終了TC,タグ,メモ',...out().map(r=>[r.n,q(r.tc),q(r.out),q(r.tag),q(r.memo)].join(','))].join('\n')},
   yt:()=>{const o=S.mode==='tod'?(out()[0]?.sec||0):offSec();return out().map(r=>hms(r.sec-o)+' '+(r.tag?'['+r.tag+'] ':'')+(r.memo.split('\n')[0]||'（メモなし）')).join('\n')},
-  md:()=>{const c=s=>one(s).replace(/\|/g,'\\|');return[(S.title?'## '+S.title+'\n\n':'')+'| # | TC | タグ | メモ |','|--:|---|---|---|',...out().map(r=>`| ${r.n} | ${r.tc} | ${c(r.tag)} | ${c(r.memo)} |`)].join('\n')}
+  md:()=>{const c=s=>one(s).replace(/\|/g,'\\|');return[(S.title?'## '+S.title+'\n\n':'')+'| # | TC | 終了TC | タグ | メモ |','|--:|---|---|---|---|',...out().map(r=>`| ${r.n} | ${r.tc} | ${r.out} | ${c(r.tag)} | ${c(r.memo)} |`)].join('\n')}
 };
-const XN={tsv:'表',csv:'CSV',yt:'YouTubeチャプター',md:'Markdown'};
+EXP.srt=()=>{
+  const o=offSec(),d=Math.max(.5,+S.ptDur||2),L=sorted();
+  const ts=x=>{const ms=Math.round(Math.max(0,x)*1000);return p2(Math.floor(ms/3600000))+':'+p2(Math.floor(ms/60000)%60)+':'+p2(Math.floor(ms/1000)%60)+','+String(ms%1000).padStart(3,'0')};
+  return L.map((e,i)=>{
+    const st=e.sec-o;let en=e.out!=null?e.out-o:Math.min(st+d,L[i+1]?L[i+1].sec-o:Infinity);
+    if(en-st<0.1)en=st+0.1;
+    const txt=((e.tag?'['+e.tag+'] ':'')+(e.memo||(e.out!=null?'（区間）':'（マーカー）'))).replace(/\r/g,'').replace(/\n\s*\n+/g,'\n').trim();
+    return (i+1)+'\n'+ts(st)+' --> '+ts(en)+'\n'+txt+'\n';
+  }).join('\n');
+};
+const XN={tsv:'表',csv:'CSV',yt:'YouTubeチャプター',md:'Markdown',srt:'SRT'};
 document.querySelector('.exp').addEventListener('click',async ev=>{
   const k=ev.target.closest('button')?.dataset.x;if(!k)return;
   if(!S.entries.length){toast('記録がありません');return}
@@ -367,13 +411,14 @@ function dl(text,ext,type){const a=document.createElement('a');a.href=URL.create
 document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{
   if(!S.entries.length&&b.dataset.d==='csv'){toast('記録がありません');return}
   if(b.dataset.d==='csv'){dl('\ufeff'+EXP.csv(),'csv','text/csv');toast('CSVを保存しました')}
+  else if(b.dataset.d==='srt'){if(!S.entries.length){toast('記録がありません');return}dl(EXP.srt(),'srt','application/x-subrip');toast('SRTを保存しました')}
   else{dl(JSON.stringify({app:'tcmemo',v:2,title:S.title,fps:S.fps,offset:S.offset,tags:S.tags,entries:S.entries},null,1),'json','application/json');toast('バックアップを保存しました')}
 });
 $('#imp').onchange=async ev=>{
   const f=ev.target.files[0];ev.target.value='';if(!f)return;
   try{const o=JSON.parse(await f.text());if(o.app!=='tcmemo'||!Array.isArray(o.entries))throw 0;
     undoStack.push(S.entries);
-    const ents=o.entries.filter(e=>e&&typeof e.sec==='number').map((e,i)=>({id:i+1,sec:e.sec,tag:String(e.tag||''),memo:String(e.memo||'')}));
+    const ents=o.entries.filter(e=>e&&typeof e.sec==='number').map((e,i)=>({id:i+1,sec:e.sec,out:typeof e.out==='number'?e.out:undefined,tag:String(e.tag||''),memo:String(e.memo||'')}));
     Object.assign(S,{title:String(o.title||''),fps:FPS[o.fps]?o.fps:S.fps,offset:o.offset||S.offset,tags:Array.isArray(o.tags)?o.tags.map(String).slice(0,9):S.tags,entries:ents,seq:ents.length+1,sample:false});
     $('#title').value=S.title;$('#fps').value=S.fps;$('#offset').value=S.offset;$('#tags').value=S.tags.join(', ');
     renderChips();info();render();save();toast(ents.length+'件を復元しました',['元に戻す',undo]);
@@ -408,6 +453,10 @@ $('#swReset').onclick=e=>twoStep(e.currentTarget,'リセット',()=>{S.sw={acc:0
 $('#clear').onclick=e=>twoStep(e.currentTarget,'全消去',()=>{undoStack.push(S.entries);S.entries=[];S.sample=false;render();save();toast('全消去しました',['元に戻す',undo])});
 $('#undo').onclick=undo;
 $('#order').onclick=()=>{S.order=S.order==='desc'?'asc':'desc';render();save()};
+['#btnA','#btnB'].forEach(id=>$(id).addEventListener('pointerdown',e=>{if(e.button===0)pdT=Math.max(0,now()-(+S.lead||0))}));
+$('#btnA').onclick=()=>doA();$('#btnB').onclick=()=>doB();
+$('#rcancel').onclick=()=>{S.rangeA=null;rangeUI();save();toast('区間INを取り消しました')};
+$('#ptdur').onchange=e=>{S.ptDur=Math.min(30,Math.max(.5,+e.target.value||2));e.target.value=S.ptDur;save()};
 $('#mark').addEventListener('pointerdown',e=>{if(e.button===0)lock()});
 $('#mark').onclick=commit;
 $('#chips').onclick=e=>{const b=e.target.closest('.chip');if(b)setTag(b.dataset.tag)};
@@ -429,6 +478,8 @@ document.addEventListener('keydown',e=>{
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undo();return}
   if(e.ctrlKey||e.metaKey||e.altKey)return;
   if(e.key==='m'||e.key==='M'){e.preventDefault();commit()}
+  else if(e.key==='a'||e.key==='A'){e.preventDefault();doA()}
+  else if(e.key==='b'||e.key==='B'){e.preventDefault();doB()}
   else if(e.key===' '){e.preventDefault();if(S.mode==='sw')swToggle();else if(S.mode==='video'&&V.src)V.paused?V.play().catch(()=>{}):V.pause()}
   else if(S.mode==='video'&&V.src&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){e.preventDefault();V.currentTime=Math.max(0,V.currentTime+(e.key==='ArrowLeft'?-5:5))}
 });
@@ -436,7 +487,8 @@ addEventListener('beforeunload',()=>save(true));
 
 /* ---------- init ---------- */
 $('#title').value=S.title;$('#fps').value=S.fps;$('#offset').value=f2tc(tc2f(S.offset)||0);$('#lead').value=S.lead;$('#tags').value=S.tags.join(', ');
-renderChips();swUI();showLock();setMode(S.mode);requestAnimationFrame(tick);
+$('#ptdur').value=S.ptDur;
+renderChips();swUI();showLock();rangeUI();setMode(S.mode);requestAnimationFrame(tick);
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
