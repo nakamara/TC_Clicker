@@ -173,6 +173,7 @@ td.t div{display:flex;gap:4px;align-items:center}
 .seek{min-height:36px;padding:0 8px;font-size:13px;white-space:nowrap}
 td.t .outrow{margin-top:2px}.arrow{color:#c76a00;font-weight:700;width:1em;text-align:center}.dur{font-size:12px;color:var(--sub);white-space:nowrap}
 tr.rg td.n{color:#c76a00;font-weight:700}
+td.at{width:6.5em;white-space:nowrap;color:var(--sub);font-size:14px;padding-top:15px}
 td.g{width:9em}td.g select{width:100%}
 td textarea{width:100%;border-color:transparent;background:transparent;resize:none;overflow:hidden;line-height:1.5;min-height:44px;display:block}
 td textarea:hover,.tcin:hover,td select:hover{border-color:var(--line)}
@@ -212,7 +213,7 @@ tr.now td.n{color:var(--blue);font-weight:700}
   </div>
   <p id="note"></p>
   <table class="stack">
-    <thead><tr><th>#</th><th>TC</th><th>メモ</th><th></th></tr></thead>
+    <thead><tr><th>#</th><th>TC</th><th>記録時刻</th><th>メモ</th><th></th></tr></thead>
     <tbody id="body"></tbody>
   </table>
   <div class="empty" id="empty" hidden>まだ記録がありません。TCを走らせて、右上の入力欄に書き始めてください。</div>
@@ -255,6 +256,7 @@ function tc2f(str){
   return fr;
 }
 const tcOf=sec=>f2tc(s2f(sec));
+const clk=ms=>{const d=new Date(ms);return p2(d.getHours())+':'+p2(d.getMinutes())+':'+p2(d.getSeconds())};
 const offSec=()=>f2s(tc2f(S.offset)||0);
 
 /* ---------- clock ---------- */
@@ -316,7 +318,7 @@ function setTag(t){pendTag=pendTag===t?'':t;renderChips()}
 function commit(){
   lock();
   if(S.sample){S.entries=[];S.sample=false}
-  const e={id:S.seq++,sec:lockSec,tag:pendTag,memo:memoEl.value.trim()};
+  const e={id:S.seq++,sec:lockSec,at:Date.now(),tag:pendTag,memo:memoEl.value.trim()};
   S.entries.push(e);lockSec=null;memoEl.value='';pendTag='';curId=null;
   renderChips();showLock();render();save();
   toast('記録しました  '+tcOf(e.sec)+leadTxt());
@@ -327,12 +329,12 @@ function commit(){
 let pdT=null;
 function cap(){const t=pdT!=null?pdT:Math.max(0,now()-(+S.lead||0));pdT=null;return t}
 function rangeUI(){const on=S.rangeA!=null;$('#btnA').disabled=on;$('#btnB').disabled=!on;$('#rstate').hidden=!on}
-function doA(){if(S.rangeA!=null)return;S.rangeA=cap();rangeUI();save();toast('区間IN  '+tcOf(S.rangeA))}
+function doA(){if(S.rangeA!=null)return;S.rangeA=cap();S.rangeAt=Date.now();rangeUI();save();toast('区間IN  '+tcOf(S.rangeA))}
 function doB(){
   if(S.rangeA==null)return;let a=S.rangeA,b=cap();if(b<a)[a,b]=[b,a];
   if(S.sample){S.entries=[];S.sample=false}
-  const e={id:S.seq++,sec:a,out:b,tag:pendTag,memo:memoEl.value.trim()};
-  S.entries.push(e);S.rangeA=null;lockSec=null;memoEl.value='';pendTag='';curId=null;
+  const e={id:S.seq++,sec:a,out:b,at:S.rangeAt||Date.now(),tag:pendTag,memo:memoEl.value.trim()};
+  S.entries.push(e);S.rangeA=null;S.rangeAt=null;lockSec=null;memoEl.value='';pendTag='';curId=null;
   renderChips();showLock();rangeUI();render();save();
   toast('区間を記録しました  '+tcOf(a)+' → '+tcOf(b));
 }
@@ -344,7 +346,7 @@ function render(){
   const q=qEl.value.trim().toLowerCase();
   const opts=t=>'<option value="">—</option>'+S.tags.map(x=>`<option${x===t?' selected':''}>${esc(x)}</option>`).join('')+(t&&!S.tags.includes(t)?`<option selected>${esc(t)}</option>`:'');
   let list=sorted().map((e,i)=>({e,i}));if(S.order==='desc')list.reverse();list=list.filter(({e})=>!q||(e.memo||'').toLowerCase().includes(q));
-  body.innerHTML=list.map(({e,i})=>`<tr data-id="${e.id}"${e.out!=null?' class="rg"':''}><td class="n">${i+1}</td><td class="t"><div><input class="tcin" data-k="sec" value="${tcOf(e.sec)}" aria-label="${e.out!=null?'開始TC':'タイムコード'}" spellcheck="false">${S.mode==='video'?'<button class="seek" data-act="seek">▶ 頭出し</button>':''}</div>${e.out!=null?`<div class="outrow"><span class="arrow">→</span><input class="tcin" data-k="out" value="${tcOf(e.out)}" aria-label="終了TC" spellcheck="false"><span class="dur mono">${durTxt(e)}</span></div>`:''}</td><td class="m"><textarea rows="1" aria-label="メモ" placeholder="メモ"></textarea></td><td class="x"><button data-act="del" aria-label="この行を削除">✕</button></td></tr>`).join('');
+  body.innerHTML=list.map(({e,i})=>`<tr data-id="${e.id}"${e.out!=null?' class="rg"':''}><td class="n">${i+1}</td><td class="t"><div><input class="tcin" data-k="sec" value="${tcOf(e.sec)}" aria-label="${e.out!=null?'開始TC':'タイムコード'}" spellcheck="false">${S.mode==='video'?'<button class="seek" data-act="seek">▶ 頭出し</button>':''}</div>${e.out!=null?`<div class="outrow"><span class="arrow">→</span><input class="tcin" data-k="out" value="${tcOf(e.out)}" aria-label="終了TC" spellcheck="false"><span class="dur mono">${durTxt(e)}</span></div>`:''}</td><td class="at mono">${e.at?clk(e.at):''}</td><td class="m"><textarea rows="1" aria-label="メモ" placeholder="メモ"></textarea></td><td class="x"><button data-act="del" aria-label="この行を削除">✕</button></td></tr>`).join('');
   body.querySelectorAll('tr').forEach(tr=>{const ta=tr.querySelector('textarea');ta.value=byId(tr.dataset.id).memo;fit(ta)});
   $('#empty').hidden=list.length>0;
   $('#empty').textContent=S.entries.length&&q?'検索に一致する行はありません。':'まだ記録がありません。TCを走らせて、右上の入力欄に書き始めてください。';
@@ -376,14 +378,14 @@ body.addEventListener('click',ev=>{
 function undo(){const e=undoStack.pop();if(!e)return;if(Array.isArray(e))S.entries=e;else S.entries.push(e);render();save();toast('元に戻しました')}
 
 /* ---------- export ---------- */
-function out(){return sorted().map((e,i)=>({n:i+1,tc:tcOf(e.sec),out:e.out!=null?tcOf(e.out):'',tag:e.tag||'',memo:e.memo||'',sec:e.sec}))}
+function out(){return sorted().map((e,i)=>({n:i+1,tc:tcOf(e.sec),out:e.out!=null?tcOf(e.out):'',at:e.at?clk(e.at):'',tag:e.tag||'',memo:e.memo||'',sec:e.sec}))}
 const one=s=>s.replace(/\t/g,' ').replace(/\r?\n/g,' / ');
 const hms=s=>{s=Math.max(0,Math.floor(s));const h=Math.floor(s/3600),m=Math.floor(s/60)%60,x=s%60;return(h?h+':'+p2(m):m)+':'+p2(x)};
 const EXP={
-  tsv:()=>['No\tTC\t終了TC\tメモ',...out().map(r=>[r.n,r.tc,r.out,one(r.memo)].join('\t'))].join('\n'),
-  csv:()=>{const q=v=>'"'+String(v).replace(/"/g,'""')+'"';return['No,TC,終了TC,メモ',...out().map(r=>[r.n,q(r.tc),q(r.out),q(r.memo)].join(','))].join('\n')},
+  tsv:()=>['No\tTC\t終了TC\t記録時刻\tメモ',...out().map(r=>[r.n,r.tc,r.out,r.at,one(r.memo)].join('\t'))].join('\n'),
+  csv:()=>{const q=v=>'"'+String(v).replace(/"/g,'""')+'"';return['No,TC,終了TC,記録時刻,メモ',...out().map(r=>[r.n,q(r.tc),q(r.out),q(r.at),q(r.memo)].join(','))].join('\n')},
   yt:()=>{const o=S.mode==='tod'?(out()[0]?.sec||0):offSec();return out().map(r=>hms(r.sec-o)+' '+(r.memo.split('\n')[0]||'（メモなし）')).join('\n')},
-  md:()=>{const c=s=>one(s).replace(/\|/g,'\\|');return[(S.title?'## '+S.title+'\n\n':'')+'| # | TC | 終了TC | メモ |','|--:|---|---|---|',...out().map(r=>`| ${r.n} | ${r.tc} | ${r.out} | ${c(r.memo)} |`)].join('\n')}
+  md:()=>{const c=s=>one(s).replace(/\|/g,'\\|');return[(S.title?'## '+S.title+'\n\n':'')+'| # | TC | 終了TC | 記録時刻 | メモ |','|--:|---|---|---|---|',...out().map(r=>`| ${r.n} | ${r.tc} | ${r.out} | ${r.at} | ${c(r.memo)} |`)].join('\n')}
 };
 EXP.srt=()=>{
   const o=offSec(),d=Math.max(.5,+S.ptDur||2),L=sorted();
@@ -416,7 +418,7 @@ $('#imp').onchange=async ev=>{
   const f=ev.target.files[0];ev.target.value='';if(!f)return;
   try{const o=JSON.parse(await f.text());if(o.app!=='tcmemo'||!Array.isArray(o.entries))throw 0;
     undoStack.push(S.entries);
-    const ents=o.entries.filter(e=>e&&typeof e.sec==='number').map((e,i)=>({id:i+1,sec:e.sec,out:typeof e.out==='number'?e.out:undefined,tag:'',memo:(e.tag?'['+e.tag+'] ':'')+String(e.memo||'')}));
+    const ents=o.entries.filter(e=>e&&typeof e.sec==='number').map((e,i)=>({id:i+1,sec:e.sec,out:typeof e.out==='number'?e.out:undefined,at:typeof e.at==='number'?e.at:undefined,tag:'',memo:(e.tag?'['+e.tag+'] ':'')+String(e.memo||'')}));
     Object.assign(S,{title:String(o.title||''),fps:FPS[o.fps]?o.fps:S.fps,offset:o.offset||S.offset,tags:Array.isArray(o.tags)?o.tags.map(String).slice(0,9):S.tags,entries:ents,seq:ents.length+1,sample:false});
     $('#title').value=S.title;$('#fps').value=S.fps;$('#offset').value=S.offset;
     renderChips();info();render();save();toast(ents.length+'件を復元しました',['元に戻す',undo]);
