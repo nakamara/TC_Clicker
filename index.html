@@ -142,6 +142,7 @@ details.set summary{cursor:pointer;font-size:14px;color:var(--sub);padding:6px 0
 .logbar h2{font-size:20px;margin:0 auto 0 0;display:flex;align-items:baseline;gap:10px}
 .logbar h2 span{font-size:14px;color:var(--sub);font-weight:400}
 #q{flex:0 1 220px}
+#order{font-size:14px;white-space:nowrap}
 .exp{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-bottom:12px}
 .exp .lbl{font-size:13px;color:var(--sub);margin-right:4px}
 .exp button,.exp .btn{font-size:14px}
@@ -177,6 +178,7 @@ tr.now td.n{color:var(--blue);font-weight:700}
 <section class="log">
   <div class="logbar">
     <h2>ログ <span id="count"></span></h2>
+    <button id="order" aria-label="並び順を切り替え"></button>
     <input id="q" type="search" placeholder="メモ・タグを検索" aria-label="検索">
   </div>
   <div class="exp">
@@ -211,7 +213,7 @@ const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const FPS={'23.976':{b:24,r:24000/1001,n:'23.976'},'24':{b:24,r:24,n:'24'},'25':{b:25,r:25,n:'25'},'29.97df':{b:30,r:30000/1001,d:2,n:'29.97 DF'},'29.97':{b:30,r:30000/1001,n:'29.97 NDF'},'30':{b:30,r:30,n:'30'},'50':{b:50,r:50,n:'50'},'59.94df':{b:60,r:60000/1001,d:4,n:'59.94 DF'},'59.94':{b:60,r:60000/1001,n:'59.94 NDF'},'60':{b:60,r:60,n:'60'}};
 const KEY='tcmemo.v1';
 const SAMPLE=[{id:1,sec:12.4,tag:'',memo:'講義開始。本日のテーマ：情報の構造化'},{id:2,sec:325.7,tag:'スライド',memo:'p.4 ユーザーの行動モデル図'},{id:3,sec:1388.2,tag:'重要',memo:'「構造は内容より先に決める」→ ダイジェストの引用候補'},{id:4,sec:2710.9,tag:'質問',memo:'受講者質問：評価指標の決め方\n回答は 46分前後まで'}];
-let S={title:'',fps:'29.97',offset:'00:00:00:00',lead:0,tags:['重要','質問','板書','スライド','要確認'],mode:'sw',sw:{acc:0,at:null},entries:SAMPLE.map(e=>({...e})),seq:5,sample:true};
+let S={title:'',fps:'29.97',offset:'00:00:00:00',lead:0,tags:['重要','質問','板書','スライド','要確認'],mode:'sw',sw:{acc:0,at:null},entries:SAMPLE.map(e=>({...e})),seq:5,sample:true,order:'desc'};
 try{const raw=localStorage.getItem(KEY);if(raw){const o=JSON.parse(raw);if(!o.v){if(o.lead===2)o.lead=0;o.v=2}S=Object.assign(S,o)}}catch(e){}
 
 const markTc=$('#markTc'),V=$('#video'),tcEl=$('#tc'),memoEl=$('#memo'),lockEl=$('#lock'),body=$('#body'),qEl=$('#q');
@@ -310,13 +312,14 @@ function fit(ta){ta.style.height='auto';ta.style.height=ta.scrollHeight+'px'}
 function render(){
   const q=qEl.value.trim().toLowerCase();
   const opts=t=>'<option value="">—</option>'+S.tags.map(x=>`<option${x===t?' selected':''}>${esc(x)}</option>`).join('')+(t&&!S.tags.includes(t)?`<option selected>${esc(t)}</option>`:'');
-  const list=sorted().map((e,i)=>({e,i})).filter(({e})=>!q||(e.memo+' '+e.tag).toLowerCase().includes(q));
+  let list=sorted().map((e,i)=>({e,i}));if(S.order==='desc')list.reverse();list=list.filter(({e})=>!q||(e.memo+' '+e.tag).toLowerCase().includes(q));
   body.innerHTML=list.map(({e,i})=>`<tr data-id="${e.id}"><td class="n">${i+1}</td><td class="t"><div><input class="tcin" value="${tcOf(e.sec)}" aria-label="タイムコード" spellcheck="false">${S.mode==='video'?'<button class="seek" data-act="seek">▶ 頭出し</button>':''}</div></td><td class="g"><select aria-label="タグ">${opts(e.tag)}</select></td><td class="m"><textarea rows="1" aria-label="メモ" placeholder="メモ"></textarea></td><td class="x"><button data-act="del" aria-label="この行を削除">✕</button></td></tr>`).join('');
   body.querySelectorAll('tr').forEach(tr=>{const ta=tr.querySelector('textarea');ta.value=byId(tr.dataset.id).memo;fit(ta)});
   $('#empty').hidden=list.length>0;
   $('#empty').textContent=S.entries.length&&q?'検索に一致する行はありません。':'まだ記録がありません。TCを走らせて、右上の入力欄に書き始めてください。';
   $('#count').textContent=S.entries.length+'件'+(q?`（表示 ${list.length}）`:'');
   $('#note').textContent=S.sample?'表示中の4行はサンプルです。最初の打刻で自動的に消えます。':'';
+  $('#order').textContent=S.order==='desc'?'TC ↓ 新しい順':'TC ↑ 古い順';
   $('#undo').disabled=!undoStack.length;
   if(S.mode==='video')highlight(now());
 }
@@ -404,6 +407,7 @@ $('#swBack').onclick=()=>swNudge(-1);$('#swFwd').onclick=()=>swNudge(1);
 $('#swReset').onclick=e=>twoStep(e.currentTarget,'リセット',()=>{S.sw={acc:0,at:null};swUI();save()});
 $('#clear').onclick=e=>twoStep(e.currentTarget,'全消去',()=>{undoStack.push(S.entries);S.entries=[];S.sample=false;render();save();toast('全消去しました',['元に戻す',undo])});
 $('#undo').onclick=undo;
+$('#order').onclick=()=>{S.order=S.order==='desc'?'asc':'desc';render();save()};
 $('#mark').addEventListener('pointerdown',e=>{if(e.button===0)lock()});
 $('#mark').onclick=commit;
 $('#chips').onclick=e=>{const b=e.target.closest('.chip');if(b)setTag(b.dataset.tag)};
