@@ -123,16 +123,15 @@ details.set summary{cursor:pointer;font-size:14px;color:var(--sub);padding:6px 0
   <div class="entry">
     <h2>メモを打刻 <span id="lock" class="mono">TC未固定</span></h2>
     <textarea id="memo" placeholder="入力を始めた瞬間のTCが固定されます。Enterで記録、Shift+Enterで改行"></textarea>
-    <div class="chips" id="chips" aria-label="タグ"></div>
     <button id="mark"><span id="markL">● 打刻して記録</span><span id="markTc" class="mono"></span></button>
     <div class="ab">
       <button id="btnA" class="abtn a"><span>A　区間IN</span><span class="mono" id="aTc"></span></button>
       <button id="btnB" class="abtn b" disabled><span>B　区間OUT</span><span class="mono" id="bTc"></span></button>
     </div>
     <p class="rstate" id="rstate" hidden><span>区間IN <b class="mono" id="rin"></b> を記録中。Bで確定します</span><button id="rcancel">取消</button></p>
-    <p class="hint">入力欄の外で <kbd>M</kbd> 即打刻（メモは表で後入力）・<kbd>A</kbd>/<kbd>B</kbd> 区間IN/OUT・<kbd>Space</kbd> 再生/停止・<kbd>Alt+1〜9</kbd> タグ・<kbd>Esc</kbd> TC固定を解除</p>
+    <p class="hint">入力欄の外で <kbd>M</kbd> 即打刻（メモは表で後入力）・<kbd>A</kbd>/<kbd>B</kbd> 区間IN/OUT・<kbd>Space</kbd> 再生/停止・<kbd>Esc</kbd> TC固定を解除</p>
     <details class="set">
-      <summary>設定（フレームレート・開始TC・前倒し・タグ）</summary>
+      <summary>設定（フレームレート・開始TC・前倒し）</summary>
       <div class="grid">
         <label>フレームレート<select id="fps">
           <option value="23.976">23.976</option><option value="24">24</option><option value="25">25</option>
@@ -142,7 +141,6 @@ details.set summary{cursor:pointer;font-size:14px;color:var(--sub);padding:6px 0
         <label>開始TC（オフセット）<input id="offset" class="mono" inputmode="numeric" placeholder="00:00:00:00"></label>
         <label>前倒し（秒）<input id="lead" type="number" min="0" max="30" step="0.5"></label>
         <label>点の字幕長（秒・SRT用）<input id="ptdur" type="number" min="0.5" max="30" step="0.5"></label>
-        <label class="wide">タグ（カンマ区切り・最大9個）<input id="tags"></label>
       </div>
       <p class="hint">開始TCはストップウォッチと動画ファイルに加算されます（収録機のTCが 10:00:00:00 始まりなら合わせる）。SRTの時刻は「記録TC − 開始TC」です（開始TCを素材の頭のTCに合わせると、字幕が素材の頭基準で並びます）。点の記録は字幕長の秒数か次の記録までの、短い方の長さになります。前倒し（初期値0）を入れると、表示TCからその秒数だけ前を記録します。「聞いてから押すまで」の遅れを補正したい場合のみ使ってください。</p>
     </details>
@@ -194,7 +192,7 @@ tr.now td.n{color:var(--blue);font-weight:700}
   <div class="logbar">
     <h2>ログ <span id="count"></span></h2>
     <button id="order" aria-label="並び順を切り替え"></button>
-    <input id="q" type="search" placeholder="メモ・タグを検索" aria-label="検索">
+    <input id="q" type="search" placeholder="メモを検索" aria-label="検索">
   </div>
   <div class="exp">
     <span class="lbl">コピー</span>
@@ -214,7 +212,7 @@ tr.now td.n{color:var(--blue);font-weight:700}
   </div>
   <p id="note"></p>
   <table class="stack">
-    <thead><tr><th>#</th><th>TC</th><th>タグ</th><th>メモ</th><th></th></tr></thead>
+    <thead><tr><th>#</th><th>TC</th><th>メモ</th><th></th></tr></thead>
     <tbody id="body"></tbody>
   </table>
   <div class="empty" id="empty" hidden>まだ記録がありません。TCを走らせて、右上の入力欄に書き始めてください。</div>
@@ -229,9 +227,9 @@ const $=s=>document.querySelector(s);
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const FPS={'23.976':{b:24,r:24000/1001,n:'23.976'},'24':{b:24,r:24,n:'24'},'25':{b:25,r:25,n:'25'},'29.97df':{b:30,r:30000/1001,d:2,n:'29.97 DF'},'29.97':{b:30,r:30000/1001,n:'29.97 NDF'},'30':{b:30,r:30,n:'30'},'50':{b:50,r:50,n:'50'},'59.94df':{b:60,r:60000/1001,d:4,n:'59.94 DF'},'59.94':{b:60,r:60000/1001,n:'59.94 NDF'},'60':{b:60,r:60,n:'60'}};
 const KEY='tcmemo.v1';
-const SAMPLE=[{id:1,sec:12.4,tag:'',memo:'講義開始。本日のテーマ：情報の構造化'},{id:2,sec:325.7,tag:'スライド',memo:'p.4 ユーザーの行動モデル図'},{id:3,sec:1388.2,tag:'重要',memo:'「構造は内容より先に決める」→ ダイジェストの引用候補'},{id:4,sec:2710.9,tag:'質問',memo:'受講者質問：評価指標の決め方\n回答は 46分前後まで'}];
+const SAMPLE=[{id:1,sec:12.4,tag:'',memo:'講義開始。本日のテーマ：情報の構造化'},{id:2,sec:325.7,tag:'',memo:'p.4 ユーザーの行動モデル図'},{id:3,sec:1388.2,tag:'',memo:'「構造は内容より先に決める」→ ダイジェストの引用候補'},{id:4,sec:2710.9,tag:'',memo:'受講者質問：評価指標の決め方\n回答は 46分前後まで'}];
 let S={title:'',fps:'29.97',offset:'00:00:00:00',lead:0,tags:['重要','質問','板書','スライド','要確認'],mode:'sw',sw:{acc:0,at:null},entries:SAMPLE.map(e=>({...e})),seq:5,sample:true,order:'desc',rangeA:null,ptDur:2};
-try{const raw=localStorage.getItem(KEY);if(raw){const o=JSON.parse(raw);if(!o.v){if(o.lead===2)o.lead=0;o.v=2}S=Object.assign(S,o)}}catch(e){}
+try{const raw=localStorage.getItem(KEY);if(raw){const o=JSON.parse(raw);if(!o.v){if(o.lead===2)o.lead=0;o.v=2}if(o.v<3){(o.entries||[]).forEach(e=>{if(e.tag){e.memo='['+e.tag+'] '+(e.memo||'');e.tag=''}});o.v=3}S=Object.assign(S,o)}}catch(e){}
 
 const markTc=$('#markTc'),aTc=$('#aTc'),bTc=$('#bTc'),rinEl=$('#rin'),V=$('#video'),tcEl=$('#tc'),memoEl=$('#memo'),lockEl=$('#lock'),body=$('#body'),qEl=$('#q');
 let lockSec=null,pendTag='',undoStack=[],curId=null,lastHi=0,saveT;
@@ -311,7 +309,7 @@ function twoStep(btn,label,fn){
 const leadTxt=()=>+S.lead>0?'（−'+S.lead+'s補正）':'';
 function showLock(){lockEl.textContent=(lockSec===null?'TC未固定':'固定 '+tcOf(lockSec))+leadTxt();lockEl.classList.toggle('on',lockSec!==null);$('#markL').textContent=lockSec===null?'● 打刻して記録':'● 固定TCで記録'}
 function lock(){if(lockSec===null){lockSec=Math.max(0,now()-(+S.lead||0));showLock()}}
-function renderChips(){
+function renderChips(){return;
   $('#chips').innerHTML=S.tags.map((t,i)=>`<button class="chip" data-tag="${esc(t)}" aria-pressed="${t===pendTag}">${esc(t)}<small>${i+1}</small></button>`).join('');
 }
 function setTag(t){pendTag=pendTag===t?'':t;renderChips()}
@@ -345,8 +343,8 @@ function fit(ta){ta.style.height='auto';ta.style.height=ta.scrollHeight+'px'}
 function render(){
   const q=qEl.value.trim().toLowerCase();
   const opts=t=>'<option value="">—</option>'+S.tags.map(x=>`<option${x===t?' selected':''}>${esc(x)}</option>`).join('')+(t&&!S.tags.includes(t)?`<option selected>${esc(t)}</option>`:'');
-  let list=sorted().map((e,i)=>({e,i}));if(S.order==='desc')list.reverse();list=list.filter(({e})=>!q||(e.memo+' '+e.tag).toLowerCase().includes(q));
-  body.innerHTML=list.map(({e,i})=>`<tr data-id="${e.id}"${e.out!=null?' class="rg"':''}><td class="n">${i+1}</td><td class="t"><div><input class="tcin" data-k="sec" value="${tcOf(e.sec)}" aria-label="${e.out!=null?'開始TC':'タイムコード'}" spellcheck="false">${S.mode==='video'?'<button class="seek" data-act="seek">▶ 頭出し</button>':''}</div>${e.out!=null?`<div class="outrow"><span class="arrow">→</span><input class="tcin" data-k="out" value="${tcOf(e.out)}" aria-label="終了TC" spellcheck="false"><span class="dur mono">${durTxt(e)}</span></div>`:''}</td><td class="g"><select aria-label="タグ">${opts(e.tag)}</select></td><td class="m"><textarea rows="1" aria-label="メモ" placeholder="メモ"></textarea></td><td class="x"><button data-act="del" aria-label="この行を削除">✕</button></td></tr>`).join('');
+  let list=sorted().map((e,i)=>({e,i}));if(S.order==='desc')list.reverse();list=list.filter(({e})=>!q||(e.memo||'').toLowerCase().includes(q));
+  body.innerHTML=list.map(({e,i})=>`<tr data-id="${e.id}"${e.out!=null?' class="rg"':''}><td class="n">${i+1}</td><td class="t"><div><input class="tcin" data-k="sec" value="${tcOf(e.sec)}" aria-label="${e.out!=null?'開始TC':'タイムコード'}" spellcheck="false">${S.mode==='video'?'<button class="seek" data-act="seek">▶ 頭出し</button>':''}</div>${e.out!=null?`<div class="outrow"><span class="arrow">→</span><input class="tcin" data-k="out" value="${tcOf(e.out)}" aria-label="終了TC" spellcheck="false"><span class="dur mono">${durTxt(e)}</span></div>`:''}</td><td class="m"><textarea rows="1" aria-label="メモ" placeholder="メモ"></textarea></td><td class="x"><button data-act="del" aria-label="この行を削除">✕</button></td></tr>`).join('');
   body.querySelectorAll('tr').forEach(tr=>{const ta=tr.querySelector('textarea');ta.value=byId(tr.dataset.id).memo;fit(ta)});
   $('#empty').hidden=list.length>0;
   $('#empty').textContent=S.entries.length&&q?'検索に一致する行はありません。':'まだ記録がありません。TCを走らせて、右上の入力欄に書き始めてください。';
@@ -382,10 +380,10 @@ function out(){return sorted().map((e,i)=>({n:i+1,tc:tcOf(e.sec),out:e.out!=null
 const one=s=>s.replace(/\t/g,' ').replace(/\r?\n/g,' / ');
 const hms=s=>{s=Math.max(0,Math.floor(s));const h=Math.floor(s/3600),m=Math.floor(s/60)%60,x=s%60;return(h?h+':'+p2(m):m)+':'+p2(x)};
 const EXP={
-  tsv:()=>['No\tTC\t終了TC\tタグ\tメモ',...out().map(r=>[r.n,r.tc,r.out,r.tag,one(r.memo)].join('\t'))].join('\n'),
-  csv:()=>{const q=v=>'"'+String(v).replace(/"/g,'""')+'"';return['No,TC,終了TC,タグ,メモ',...out().map(r=>[r.n,q(r.tc),q(r.out),q(r.tag),q(r.memo)].join(','))].join('\n')},
-  yt:()=>{const o=S.mode==='tod'?(out()[0]?.sec||0):offSec();return out().map(r=>hms(r.sec-o)+' '+(r.tag?'['+r.tag+'] ':'')+(r.memo.split('\n')[0]||'（メモなし）')).join('\n')},
-  md:()=>{const c=s=>one(s).replace(/\|/g,'\\|');return[(S.title?'## '+S.title+'\n\n':'')+'| # | TC | 終了TC | タグ | メモ |','|--:|---|---|---|---|',...out().map(r=>`| ${r.n} | ${r.tc} | ${r.out} | ${c(r.tag)} | ${c(r.memo)} |`)].join('\n')}
+  tsv:()=>['No\tTC\t終了TC\tメモ',...out().map(r=>[r.n,r.tc,r.out,one(r.memo)].join('\t'))].join('\n'),
+  csv:()=>{const q=v=>'"'+String(v).replace(/"/g,'""')+'"';return['No,TC,終了TC,メモ',...out().map(r=>[r.n,q(r.tc),q(r.out),q(r.memo)].join(','))].join('\n')},
+  yt:()=>{const o=S.mode==='tod'?(out()[0]?.sec||0):offSec();return out().map(r=>hms(r.sec-o)+' '+(r.memo.split('\n')[0]||'（メモなし）')).join('\n')},
+  md:()=>{const c=s=>one(s).replace(/\|/g,'\\|');return[(S.title?'## '+S.title+'\n\n':'')+'| # | TC | 終了TC | メモ |','|--:|---|---|---|',...out().map(r=>`| ${r.n} | ${r.tc} | ${r.out} | ${c(r.memo)} |`)].join('\n')}
 };
 EXP.srt=()=>{
   const o=offSec(),d=Math.max(.5,+S.ptDur||2),L=sorted();
@@ -393,7 +391,7 @@ EXP.srt=()=>{
   return L.map((e,i)=>{
     const st=e.sec-o;let en=e.out!=null?e.out-o:Math.min(st+d,L[i+1]?L[i+1].sec-o:Infinity);
     if(en-st<0.1)en=st+0.1;
-    const txt=((e.tag?'['+e.tag+'] ':'')+(e.memo||(e.out!=null?'（区間）':'（マーカー）'))).replace(/\r/g,'').replace(/\n\s*\n+/g,'\n').trim();
+    const txt=((e.memo||(e.out!=null?'（区間）':'（マーカー）'))).replace(/\r/g,'').replace(/\n\s*\n+/g,'\n').trim();
     return (i+1)+'\n'+ts(st)+' --> '+ts(en)+'\n'+txt+'\n';
   }).join('\n');
 };
@@ -418,9 +416,9 @@ $('#imp').onchange=async ev=>{
   const f=ev.target.files[0];ev.target.value='';if(!f)return;
   try{const o=JSON.parse(await f.text());if(o.app!=='tcmemo'||!Array.isArray(o.entries))throw 0;
     undoStack.push(S.entries);
-    const ents=o.entries.filter(e=>e&&typeof e.sec==='number').map((e,i)=>({id:i+1,sec:e.sec,out:typeof e.out==='number'?e.out:undefined,tag:String(e.tag||''),memo:String(e.memo||'')}));
+    const ents=o.entries.filter(e=>e&&typeof e.sec==='number').map((e,i)=>({id:i+1,sec:e.sec,out:typeof e.out==='number'?e.out:undefined,tag:'',memo:(e.tag?'['+e.tag+'] ':'')+String(e.memo||'')}));
     Object.assign(S,{title:String(o.title||''),fps:FPS[o.fps]?o.fps:S.fps,offset:o.offset||S.offset,tags:Array.isArray(o.tags)?o.tags.map(String).slice(0,9):S.tags,entries:ents,seq:ents.length+1,sample:false});
-    $('#title').value=S.title;$('#fps').value=S.fps;$('#offset').value=S.offset;$('#tags').value=S.tags.join(', ');
+    $('#title').value=S.title;$('#fps').value=S.fps;$('#offset').value=S.offset;
     renderChips();info();render();save();toast(ents.length+'件を復元しました',['元に戻す',undo]);
   }catch(e){toast('このファイルは読み込めません')}
 };
@@ -459,7 +457,6 @@ $('#rcancel').onclick=()=>{S.rangeA=null;rangeUI();save();toast('区間INを取�
 $('#ptdur').onchange=e=>{S.ptDur=Math.min(30,Math.max(.5,+e.target.value||2));e.target.value=S.ptDur;save()};
 $('#mark').addEventListener('pointerdown',e=>{if(e.button===0)lock()});
 $('#mark').onclick=commit;
-$('#chips').onclick=e=>{const b=e.target.closest('.chip');if(b)setTag(b.dataset.tag)};
 memoEl.addEventListener('input',()=>{if(memoEl.value.trim()&&lockSec===null)lock()});
 memoEl.addEventListener('keydown',e=>{
   if(e.isComposing||e.keyCode===229)return;
@@ -471,9 +468,7 @@ $('#title').oninput=e=>{S.title=e.target.value;save()};
 $('#fps').onchange=e=>{const o=tc2f(S.offset);S.fps=e.target.value;S.offset=f2tc(o||0);$('#offset').value=S.offset;info();render();showLock();save()};
 $('#offset').onchange=e=>{const fr=tc2f(e.target.value);if(fr===null){toast('開始TCの形式が読めません');e.target.value=S.offset;return}S.offset=f2tc(fr);e.target.value=S.offset;info();save()};
 $('#lead').onchange=e=>{S.lead=Math.min(30,Math.max(0,+e.target.value||0));e.target.value=S.lead;showLock();save()};
-$('#tags').onchange=e=>{const t=e.target.value.split(/[,、，]/).map(x=>x.trim()).filter(Boolean).slice(0,9);S.tags=t;e.target.value=t.join(', ');if(!t.includes(pendTag))pendTag='';renderChips();render();save()};
 document.addEventListener('keydown',e=>{
-  if(e.altKey&&/^Digit[1-9]$/.test(e.code)){const t=S.tags[+e.code.slice(5)-1];if(t){e.preventDefault();setTag(t)}return}
   const tg=e.target.tagName;if(/INPUT|TEXTAREA|SELECT|VIDEO/.test(tg)||e.isComposing)return;
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undo();return}
   if(e.ctrlKey||e.metaKey||e.altKey)return;
@@ -486,7 +481,7 @@ document.addEventListener('keydown',e=>{
 addEventListener('beforeunload',()=>save(true));
 
 /* ---------- init ---------- */
-$('#title').value=S.title;$('#fps').value=S.fps;$('#offset').value=f2tc(tc2f(S.offset)||0);$('#lead').value=S.lead;$('#tags').value=S.tags.join(', ');
+$('#title').value=S.title;$('#fps').value=S.fps;$('#offset').value=f2tc(tc2f(S.offset)||0);$('#lead').value=S.lead;
 $('#ptdur').value=S.ptDur;
 renderChips();swUI();showLock();rangeUI();setMode(S.mode);requestAnimationFrame(tick);
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
