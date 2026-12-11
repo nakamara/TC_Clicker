@@ -45,7 +45,7 @@ header h1{font-size:14px;margin:0;font-weight:700;display:flex;align-items:cente
 </style>
 <header><div class="wrap">
   <h1><span class="dot"></span>TCメモ</h1>
-  <input id="title" placeholder="セッション名（例：12/11 デザイン論 第8回）" aria-label="セッション名">
+  <input id="title" aria-label="セッション名">
   <span id="saved">このブラウザに自動保存</span>
 </div></header>
 
@@ -465,6 +465,11 @@ memoEl.addEventListener('keydown',e=>{
 });
 qEl.addEventListener('input',render);
 $('#title').oninput=e=>{S.title=e.target.value;save()};
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())};
+const titleEl=$('#title');
+titleEl.addEventListener('focus',()=>{titleEl.placeholder=today();if(!titleEl.value){titleEl.value=today();S.title=titleEl.value;save()}setTimeout(()=>titleEl.select(),0)});
+titleEl.addEventListener('mouseup',e=>{if(titleEl.dataset.sel){e.preventDefault();delete titleEl.dataset.sel}});
+titleEl.addEventListener('mousedown',()=>{if(document.activeElement!==titleEl)titleEl.dataset.sel=1});
 $('#fps').onchange=e=>{const o=tc2f(S.offset);S.fps=e.target.value;S.offset=f2tc(o||0);$('#offset').value=S.offset;info();render();showLock();save()};
 $('#offset').onchange=e=>{const fr=tc2f(e.target.value);if(fr===null){toast('開始TCの形式が読めません');e.target.value=S.offset;return}S.offset=f2tc(fr);e.target.value=S.offset;info();save()};
 $('#lead').onchange=e=>{S.lead=Math.min(30,Math.max(0,+e.target.value||0));e.target.value=S.lead;showLock();save()};
@@ -481,7 +486,7 @@ document.addEventListener('keydown',e=>{
 addEventListener('beforeunload',()=>save(true));
 
 /* ---------- init ---------- */
-$('#title').value=S.title;$('#fps').value=S.fps;$('#offset').value=f2tc(tc2f(S.offset)||0);$('#lead').value=S.lead;
+$('#title').value=S.title;$('#title').placeholder=today();$('#fps').value=S.fps;$('#offset').value=f2tc(tc2f(S.offset)||0);$('#lead').value=S.lead;
 $('#ptdur').value=S.ptDur;
 renderChips();swUI();showLock();rangeUI();setMode(S.mode);requestAnimationFrame(tick);
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
