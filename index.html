@@ -53,6 +53,8 @@ header h1{font-size:14px;margin:0;font-weight:700;display:flex;align-items:cente
 .top{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px;padding-block:20px}
 @media(max-width:900px){.top{grid-template-columns:minmax(0,1fr)}}
 .reader{container-type:inline-size;align-self:start;background:var(--reader);color:#f4f4f2;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px}
+
+.rlabel{font-size:14px;font-weight:500;color:#aab1ba;margin-bottom:-10px}
 #tc{font-size:clamp(30px,12.5cqi,96px);line-height:1;font-weight:600;text-align:center;padding:14px 0 6px;white-space:nowrap;color:#8d949d;transition:color .2s}
 #tc.run{color:#fff}
 .meta{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:#8d949d;flex-wrap:wrap}
@@ -65,7 +67,8 @@ header h1{font-size:14px;margin:0;font-weight:700;display:flex;align-items:cente
 <main class="wrap">
 <section class="top">
   <div class="reader">
-    <div id="tc" class="mono" aria-live="off">00:00:00:00</div>
+    <div class="rlabel" id="tcl">タイムコード</div>
+    <div id="tc" class="mono" aria-live="off" aria-labelledby="tcl">00:00:00:00</div>
     <div class="meta"><span id="modeinfo"></span><span id="fpsinfo" class="mono"></span></div>
     <div class="ctrl" id="swctrl">
       <button class="go" id="swToggle">▶ 開始</button>
