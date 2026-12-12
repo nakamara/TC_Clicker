@@ -74,9 +74,9 @@ video{width:100%;max-height:44vh;background:#000;border-radius:8px;display:block
 <section class="top">
   <div class="reader">
     <div class="tabs" role="tablist" aria-label="タイムコードの基準">
-      <button role="tab" data-mode="sw">ストップウォッチ</button>
+      <button role="tab" data-mode="sw">経過時間</button>
       <button role="tab" data-mode="video">動画ファイル</button>
-      <button role="tab" data-mode="tod">時刻（TOD）</button>
+      <button role="tab" data-mode="tod">現在時刻（TOD）</button>
     </div>
     <div id="vbox" hidden>
       <div class="drop" id="drop"><label for="file">動画ファイルを選択</label> またはここにドロップ
@@ -97,7 +97,8 @@ video{width:100%;max-height:44vh;background:#000;border-radius:8px;display:block
 <style>
 .entry{border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px}
 .entry h2{font-size:15px;margin:0;display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
-#lock{font-size:15px;color:var(--sub);white-space:nowrap}#lock.on{color:var(--rec);font-weight:600}
+tr.fresh td{animation:fresh 2s ease-out}@keyframes fresh{from{background:color-mix(in srgb,var(--rec) 20%,transparent)}}
+.cv{color:#c76a00;border-color:#c76a0066}
 #memo{width:100%;min-height:96px;resize:vertical;line-height:1.5}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{min-height:36px;padding:0 12px;border-radius:999px;font-size:14px}
@@ -121,15 +122,14 @@ details.set summary{cursor:pointer;font-size:14px;color:var(--sub);padding:6px 0
 .grid label.wide{grid-column:1/-1}
 </style>
   <div class="entry">
-    <h2>メモを打刻 <span id="lock" class="mono">TC未固定</span></h2>
-    <textarea id="memo" placeholder="入力を始めた瞬間のTCが固定されます。Enterで記録、Shift+Enterで改行"></textarea>
+    <h2>打刻</h2>
     <button id="mark"><span id="markL">● 打刻して記録</span><span id="markTc" class="mono"></span></button>
     <div class="ab">
       <button id="btnA" class="abtn a"><span>A　区間IN</span><span class="mono" id="aTc"></span></button>
       <button id="btnB" class="abtn b" disabled><span>B　区間OUT</span><span class="mono" id="bTc"></span></button>
     </div>
     <p class="rstate" id="rstate" hidden><span>区間IN <b class="mono" id="rin"></b> を記録中。Bで確定します</span><button id="rcancel">取消</button></p>
-    <p class="hint">入力欄の外で <kbd>M</kbd> 即打刻（メモは表で後入力）・<kbd>A</kbd>/<kbd>B</kbd> 区間IN/OUT・<kbd>Shift+Space</kbd> 再生/停止（入力中も可）・<kbd>Esc</kbd> TC固定を解除</p>
+    <p class="hint">メモはログに入力します。ログの「→ 区間に」を押すと、その時点のTCを終了点にして区間に変えられます。<br>キー：<kbd>M</kbd> 打刻・<kbd>A</kbd>/<kbd>B</kbd> 区間IN/OUT（ログ入力中は無効）・<kbd>Shift+Space</kbd> 再生/停止</p>
     <details class="set">
       <summary>設定（フレームレート・開始TC・前倒し）</summary>
       <div class="grid">
@@ -142,7 +142,7 @@ details.set summary{cursor:pointer;font-size:14px;color:var(--sub);padding:6px 0
         <label>前倒し（秒）<input id="lead" type="number" min="0" max="30" step="0.5"></label>
         <label>点の字幕長（秒・SRT用）<input id="ptdur" type="number" min="0.5" max="30" step="0.5"></label>
       </div>
-      <p class="hint">開始TCはストップウォッチと動画ファイルに加算されます（収録機のTCが 10:00:00:00 始まりなら合わせる）。SRTの時刻は「記録TC − 開始TC」です（開始TCを素材の頭のTCに合わせると、字幕が素材の頭基準で並びます）。点の記録は字幕長の秒数か次の記録までの、短い方の長さになります。前倒し（初期値0）を入れると、表示TCからその秒数だけ前を記録します。「聞いてから押すまで」の遅れを補正したい場合のみ使ってください。</p>
+      <p class="hint">開始TCは経過時間と動画ファイルに加算されます（収録機のTCが 10:00:00:00 始まりなら合わせる）。SRTの時刻は「記録TC − 開始TC」です（開始TCを素材の頭のTCに合わせると、字幕が素材の頭基準で並びます）。点の記録は字幕長の秒数か次の記録までの、短い方の長さになります。前倒し（初期値0）を入れると、表示TCからその秒数だけ前を記録します。「聞いてから押すまで」の遅れを補正したい場合のみ使ってください。</p>
     </details>
   </div>
 </section>
@@ -167,8 +167,8 @@ table{width:100%;border-collapse:collapse}
 th{font-size:13px;color:var(--sub);text-align:left;font-weight:500;border-bottom:1px solid var(--line);padding:8px 6px}
 td{border-bottom:1px solid var(--line);padding:6px;vertical-align:top}
 td.n{color:var(--sub);text-align:right;width:3em;font-size:13px;padding-top:16px}
-td.t{width:12.5em}
-td.t div{display:flex;gap:4px;align-items:center}
+td.t{width:17em}
+td.t div{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
 .tcin{width:9.2em;border-color:transparent;background:transparent;font-family:"IBM Plex Mono",monospace;font-variant-numeric:tabular-nums}
 .seek{min-height:36px;padding:0 8px;font-size:13px;white-space:nowrap}
 td.t .outrow{margin-top:2px}.arrow{color:#c76a00;font-weight:700;width:1em;text-align:center}.dur{font-size:12px;color:var(--sub);white-space:nowrap}
@@ -232,7 +232,7 @@ const SAMPLE=[{id:1,sec:12.4,tag:'',memo:'講義開始。本日のテーマ：�
 let S={title:'',fps:'29.97',offset:'00:00:00:00',lead:0,tags:['重要','質問','板書','スライド','要確認'],mode:'sw',sw:{acc:0,at:null},entries:SAMPLE.map(e=>({...e})),seq:5,sample:true,order:'desc',rangeA:null,ptDur:2};
 try{const raw=localStorage.getItem(KEY);if(raw){const o=JSON.parse(raw);if(!o.v){if(o.lead===2)o.lead=0;o.v=2}if(o.v<3){(o.entries||[]).forEach(e=>{if(e.tag){e.memo='['+e.tag+'] '+(e.memo||'');e.tag=''}});o.v=3}S=Object.assign(S,o)}}catch(e){}
 
-const markTc=$('#markTc'),aTc=$('#aTc'),bTc=$('#bTc'),rinEl=$('#rin'),V=$('#video'),tcEl=$('#tc'),memoEl=$('#memo'),lockEl=$('#lock'),body=$('#body'),qEl=$('#q');
+const markTc=$('#markTc'),aTc=$('#aTc'),bTc=$('#bTc'),rinEl=$('#rin'),V=$('#video'),tcEl=$('#tc'),body=$('#body'),qEl=$('#q');
 let lockSec=null,pendTag='',undoStack=[],curId=null,lastHi=0,saveT;
 
 /* ---------- timecode ---------- */
@@ -289,7 +289,7 @@ const sorted=()=>[...S.entries].sort((a,b)=>a.sec-b.sec||a.id-b.id);
 const byId=id=>S.entries.find(e=>e.id==id);
 
 /* ---------- mode ---------- */
-const INFO={sw:'ストップウォッチ：収録開始と同時にスタート',video:'動画ファイル：再生位置のTC',tod:'時刻：PCの時計（TOD収録のカメラ用）'};
+const INFO={sw:'経過時間：収録開始と同時にスタート（一時停止・±1秒の微調整可）',video:'動画ファイル：再生位置のTC',tod:'現在時刻：PCの時計（TODで収録するカメラ用）'};
 function setMode(m){
   S.mode=m;curId=null;
   document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.mode===m));
@@ -309,7 +309,8 @@ function twoStep(btn,label,fn){
 
 /* ---------- entry ---------- */
 const leadTxt=()=>+S.lead>0?'（−'+S.lead+'s補正）':'';
-function showLock(){lockEl.textContent=(lockSec===null?'TC未固定':'固定 '+tcOf(lockSec))+leadTxt();lockEl.classList.toggle('on',lockSec!==null);$('#markL').textContent=lockSec===null?'● 打刻して記録':'● 固定TCで記録'}
+function showLock(){}
+function fresh(id){const r=body.querySelector(`tr[data-id="${id}"]`);if(r){r.classList.add('fresh');r.scrollIntoView({block:'nearest'});r.querySelector('textarea').placeholder='メモを入力'}}
 function lock(){if(lockSec===null){lockSec=Math.max(0,now()-(+S.lead||0));showLock()}}
 function renderChips(){return;
   $('#chips').innerHTML=S.tags.map((t,i)=>`<button class="chip" data-tag="${esc(t)}" aria-pressed="${t===pendTag}">${esc(t)}<small>${i+1}</small></button>`).join('');
@@ -318,11 +319,11 @@ function setTag(t){pendTag=pendTag===t?'':t;renderChips()}
 function commit(){
   lock();
   if(S.sample){S.entries=[];S.sample=false}
-  const e={id:S.seq++,sec:lockSec,at:Date.now(),tag:pendTag,memo:memoEl.value.trim()};
-  S.entries.push(e);lockSec=null;memoEl.value='';pendTag='';curId=null;
+  const e={id:S.seq++,sec:lockSec,at:Date.now(),tag:pendTag,memo:''};
+  S.entries.push(e);lockSec=null;pendTag='';curId=null;
   renderChips();showLock();render();save();
   toast('記録しました  '+tcOf(e.sec)+leadTxt());
-  body.querySelector(`tr[data-id="${e.id}"]`)?.scrollIntoView({block:'nearest'});
+  fresh(e.id);
 }
 
 /* ---------- range A/B ---------- */
@@ -333,10 +334,10 @@ function doA(){if(S.rangeA!=null)return;S.rangeA=cap();S.rangeAt=Date.now();rang
 function doB(){
   if(S.rangeA==null)return;let a=S.rangeA,b=cap();if(b<a)[a,b]=[b,a];
   if(S.sample){S.entries=[];S.sample=false}
-  const e={id:S.seq++,sec:a,out:b,at:S.rangeAt||Date.now(),tag:pendTag,memo:memoEl.value.trim()};
-  S.entries.push(e);S.rangeA=null;S.rangeAt=null;lockSec=null;memoEl.value='';pendTag='';curId=null;
+  const e={id:S.seq++,sec:a,out:b,at:S.rangeAt||Date.now(),tag:pendTag,memo:''};
+  S.entries.push(e);S.rangeA=null;S.rangeAt=null;lockSec=null;pendTag='';curId=null;
   renderChips();showLock();rangeUI();render();save();
-  toast('区間を記録しました  '+tcOf(a)+' → '+tcOf(b));
+  toast('区間を記録しました  '+tcOf(a)+' → '+tcOf(b));fresh(e.id);
 }
 const durTxt=e=>{const d=Math.max(0,e.out-e.sec),m=Math.floor(d/60);return(m>=60?Math.floor(m/60)+':'+p2(m%60):m)+':'+p2(Math.floor(d%60))};
 
@@ -346,7 +347,7 @@ function render(){
   const q=qEl.value.trim().toLowerCase();
   const opts=t=>'<option value="">—</option>'+S.tags.map(x=>`<option${x===t?' selected':''}>${esc(x)}</option>`).join('')+(t&&!S.tags.includes(t)?`<option selected>${esc(t)}</option>`:'');
   let list=sorted().map((e,i)=>({e,i}));if(S.order==='desc')list.reverse();list=list.filter(({e})=>!q||(e.memo||'').toLowerCase().includes(q));
-  body.innerHTML=list.map(({e,i})=>`<tr data-id="${e.id}"${e.out!=null?' class="rg"':''}><td class="n">${i+1}</td><td class="t"><div><input class="tcin" data-k="sec" value="${tcOf(e.sec)}" aria-label="${e.out!=null?'開始TC':'タイムコード'}" spellcheck="false">${S.mode==='video'?'<button class="seek" data-act="seek">▶ 頭出し</button>':''}</div>${e.out!=null?`<div class="outrow"><span class="arrow">→</span><input class="tcin" data-k="out" value="${tcOf(e.out)}" aria-label="終了TC" spellcheck="false"><span class="dur mono">${durTxt(e)}</span></div>`:''}</td><td class="at mono">${e.at?clk(e.at):''}</td><td class="m"><textarea rows="1" aria-label="メモ" placeholder="メモ"></textarea></td><td class="x"><button data-act="del" aria-label="この行を削除">✕</button></td></tr>`).join('');
+  body.innerHTML=list.map(({e,i})=>`<tr data-id="${e.id}"${e.out!=null?' class="rg"':''}><td class="n">${i+1}</td><td class="t"><div><input class="tcin" data-k="sec" value="${tcOf(e.sec)}" aria-label="${e.out!=null?'開始TC':'タイムコード'}" spellcheck="false">${S.mode==='video'?'<button class="seek" data-act="seek">▶ 頭出し</button>':''}${e.out==null?'<button class="seek cv" data-act="torange" title="今のTCを終了点にして区間にします">→ 区間に</button>':''}</div>${e.out!=null?`<div class="outrow"><span class="arrow">→</span><input class="tcin" data-k="out" value="${tcOf(e.out)}" aria-label="終了TC" spellcheck="false"><span class="dur mono">${durTxt(e)}</span><button class="seek" data-act="topoint" title="区間を解除して点に戻します">解除</button></div>`:''}</td><td class="at mono">${e.at?clk(e.at):''}</td><td class="m"><textarea rows="1" aria-label="メモ" placeholder="メモ"></textarea></td><td class="x"><button data-act="del" aria-label="この行を削除">✕</button></td></tr>`).join('');
   body.querySelectorAll('tr').forEach(tr=>{const ta=tr.querySelector('textarea');ta.value=byId(tr.dataset.id).memo;fit(ta)});
   $('#empty').hidden=list.length>0;
   $('#empty').textContent=S.entries.length&&q?'検索に一致する行はありません。':'まだ記録がありません。TCを走らせて、右上の入力欄に書き始めてください。';
@@ -373,6 +374,8 @@ body.addEventListener('change',ev=>{
 body.addEventListener('click',ev=>{
   const b=ev.target.closest('button');if(!b)return;const e=byId(b.closest('tr').dataset.id);
   if(b.dataset.act==='del'){undoStack.push(e);S.entries=S.entries.filter(x=>x!==e);render();save();toast('削除しました',['元に戻す',undo])}
+  if(b.dataset.act==='torange'){const t=Math.max(0,now()-(+S.lead||0));e.out=t>e.sec+0.05?t:e.sec+(+S.ptDur||2);S.sample=false;render();save();toast('区間に変更しました  '+tcOf(e.sec)+' → '+tcOf(e.out));fresh(e.id)}
+  if(b.dataset.act==='topoint'){delete e.out;render();save();toast('点の記録に戻しました')}
   if(b.dataset.act==='seek'&&V.src){V.currentTime=Math.max(0,e.sec-offSec());V.play().catch(()=>{})}
 });
 function undo(){const e=undoStack.pop();if(!e)return;if(Array.isArray(e))S.entries=e;else S.entries.push(e);render();save();toast('元に戻しました')}
@@ -459,12 +462,6 @@ $('#rcancel').onclick=()=>{S.rangeA=null;rangeUI();save();toast('区間INを取�
 $('#ptdur').onchange=e=>{S.ptDur=Math.min(30,Math.max(.5,+e.target.value||2));e.target.value=S.ptDur;save()};
 $('#mark').addEventListener('pointerdown',e=>{if(e.button===0)lock()});
 $('#mark').onclick=commit;
-memoEl.addEventListener('input',()=>{if(memoEl.value.trim()&&lockSec===null)lock()});
-memoEl.addEventListener('keydown',e=>{
-  if(e.isComposing||e.keyCode===229)return;
-  if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();commit()}
-  if(e.key==='Escape'){lockSec=null;showLock()}
-});
 qEl.addEventListener('input',render);
 $('#title').oninput=e=>{S.title=e.target.value;save()};
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())};
