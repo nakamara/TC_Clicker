@@ -138,6 +138,7 @@ details.set summary{cursor:pointer;font-size:14px;color:var(--sub);padding:6px 0
 .logbar h2 span{font-size:14px;color:var(--sub);font-weight:400}
 #q{flex:0 1 220px}
 #order{font-size:14px;white-space:nowrap}
+.olbl{font-size:13px;color:var(--sub);white-space:nowrap}
 .exp{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-bottom:12px}
 .exp .lbl{font-size:13px;color:var(--sub);margin-right:4px}
 .exp button,.exp .btn{font-size:14px}
@@ -176,7 +177,7 @@ tr.now td.n{color:var(--blue);font-weight:700}
 <section class="log">
   <div class="logbar">
     <h2>ログ <span id="count"></span></h2>
-    <button id="order" aria-label="並び順を切り替え"></button>
+    <span class="olbl" id="olbl">表示順序</span><button id="order" aria-labelledby="olbl order"></button>
     <input id="q" type="search" placeholder="メモを検索" aria-label="検索">
   </div>
   <div class="exp">
